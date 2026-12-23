@@ -113,7 +113,7 @@ export async function sendLicenseEmail({
       <h3 style="margin-top: 0; color: #1f2937; font-size: 18px;">📝 How to Activate:</h3>
       <ol style="color: #4b5563; padding-left: 20px; margin: 10px 0;">
         <li style="margin: 8px 0;">Open VoiceLite app</li>
-        <li style="margin: 8px 0;">Go to <strong>Settings → License</strong></li>
+        <li style="margin: 8px 0;">Go to <strong>Settings → Account</strong></li>
         <li style="margin: 8px 0;">Paste your license key</li>
         <li style="margin: 8px 0;">Click <strong>"Activate"</strong></li>
       </ol>
@@ -122,15 +122,12 @@ export async function sendLicenseEmail({
     <div style="background: #f0f9ff; border: 1px solid #bae6fd; padding: 20px; margin: 25px 0; border-radius: 8px;">
       <h3 style="margin-top: 0; color: #1f2937; font-size: 18px;">✨ What's Included:</h3>
       <ul style="color: #4b5563; padding-left: 20px; margin: 10px 0; list-style: none;">
-        <li style="margin: 8px 0;">✓ <strong>Early access</strong> to upcoming Pro features (Voice Shortcuts, Export History, Custom Dictionary, Advanced Settings)</li>
-        <li style="margin: 8px 0;">✓ <strong>Lifetime updates</strong> — your license auto-unlocks new Pro features as they ship</li>
-        <li style="margin: 8px 0;">✓ <strong>Commercial use allowed</strong></li>
+        <li style="margin: 8px 0;">✓ <strong>Custom dictionary</strong>: names and unusual words, written your way</li>
+        <li style="margin: 8px 0;">✓ <strong>Translate to English</strong>: speak Spanish, French or German and get English text</li>
+        <li style="margin: 8px 0;">✓ Use it on <strong>up to 3 PCs</strong></li>
         <li style="margin: 8px 0;">✓ <strong>Priority email support</strong></li>
         <li style="margin: 8px 0;">✓ Supports continued VoiceLite development</li>
       </ul>
-      <p style="color: #6b7280; font-size: 13px; margin: 10px 0 0 0;">
-        Note: As of v2.0, speech recognition accuracy is identical for Free and Pro tiers (NVIDIA Parakeet v3). Pro features are being redesigned — your license is preserved.
-      </p>
     </div>
 
     <div style="text-align: center; margin: 30px 0;">
@@ -172,14 +169,14 @@ Your License Key: ${licenseKey}
 
 How to Activate:
 1. Open VoiceLite app
-2. Go to Settings → License
+2. Go to Settings → Account
 3. Paste your license key
 4. Click "Activate"
 
 What's Included:
-✓ Early access to upcoming Pro features (Voice Shortcuts, Export History, Custom Dictionary, Advanced Settings)
-✓ Lifetime updates — your license auto-unlocks new Pro features as they ship
-✓ Commercial use allowed
+✓ Custom dictionary: names and unusual words, written your way
+✓ Translate to English: speak Spanish, French or German and get English text
+✓ Use it on up to 3 PCs
 ✓ Priority email support
 ✓ Supports continued VoiceLite development
 
