@@ -24,7 +24,7 @@ Change hotkey in Settings (right-click tray icon).
 
 ## Speech Engine
 
-VoiceLite v2.0 uses **Parakeet TDT 0.6B v3** (~640MB), an NVIDIA transducer model that runs entirely on CPU via [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx). It outperforms Whisper Large v3 on the [HF Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard) (~6.3% WER) while running 2–3× faster, supports 25 European languages, and — unlike Whisper — won't hallucinate text from silence.
+VoiceLite v2.0 uses **Parakeet TDT 0.6B v3** (~488MB download), an NVIDIA transducer model that runs entirely on CPU via [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx). It outperforms Whisper Large v3 on the [HF Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard) (~6.3% WER) while running 2–3× faster, supports 25 European languages, and — unlike Whisper — won't hallucinate text from silence.
 
 The model isn't bundled with the installer. On first launch, VoiceLite downloads it from GitHub Releases and extracts it to `%LocalAppData%\VoiceLite\models\parakeet-v3\`.
 

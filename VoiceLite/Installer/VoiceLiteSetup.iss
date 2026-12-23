@@ -2,7 +2,7 @@
 ; v2.0.0.0: Parakeet v3 engine (Sherpa-ONNX). Speech model downloaded on first launch (~640MB).
 ; No manual downloads required - .NET bundled (self-contained), VC++ auto-installed
 
-#define MyAppVersion "2.5.2"
+#define MyAppVersion "2.5.3"
 
 [Setup]
 AppId={{A06BC0AA-DD0A-4341-9E41-68AC0D6E541E}
@@ -501,7 +501,7 @@ begin
       // The 640 MB Parakeet speech model and DPAPI-encrypted Pro license live in this dir
       // — losing them is a serious user-visible cost (re-download + re-activate).
       if MsgBox('Also remove your VoiceLite settings, Custom Dictionary entries,'#13#10 +
-                'transcription history, Pro license, and the 640 MB speech model?'#13#10#13#10 +
+                'transcription history, Pro license, and the speech model?'#13#10#13#10 +
                 'Choose NO to keep these (recommended — saves a long re-download if you reinstall).'#13#10 +
                 'Choose YES only if you''re sure you won''t reinstall.',
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

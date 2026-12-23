@@ -160,7 +160,7 @@ jobs:
       shell: pwsh
       run: |
         # v2.0+ ships only the Silero VAD ONNX (~2.3MB) in the installer.
-        # The Parakeet v3 speech model (~640MB) downloads on first launch.
+        # The Parakeet v3 speech model (~488MB) downloads on first launch.
         $sileroSrc = "VoiceLite/whisper/silero_vad_v5.onnx"
         if (-not (Test-Path $sileroSrc)) {
           Write-Host "ERROR: $sileroSrc not found — installer would ship without VAD" -ForegroundColor Red
@@ -291,7 +291,7 @@ jobs:
             - .NET 8 bundled (self-contained, no separate install needed)
             - VC++ Runtime bundled (25MB, auto-installs silently)
             - Silero VAD model bundled (~2.3MB)
-            - **Parakeet v3 speech model downloads on first launch (~640MB)** — needs an internet connection at first run
+            - **Parakeet v3 speech model downloads on first launch (~488MB)** — needs an internet connection at first run
 
           ### Installation Steps
           1. Download the installer
@@ -299,12 +299,12 @@ jobs:
           3. Right-click installer → Properties → **Unblock** (if shown)
           4. Run the installer - dependencies auto-install silently
           5. Accept EULA and complete installation
-          6. Launch VoiceLite — first-launch screen downloads the speech model (~640MB)
+          6. Launch VoiceLite — first-launch screen downloads the speech model (~488MB)
           7. Once download completes, you're ready to dictate
 
           ### System Requirements
           - Windows 10/11 (64-bit)
-          - ~1 GB free disk space (installer + first-launch model download)
+          - ~2 GB free disk space (installer + first-launch model download)
           - Microphone (built-in or USB)
           - Internet connection for first launch (for model download); offline after that
           - **All dependencies bundled** — VC++ Runtime and .NET 8 install automatically

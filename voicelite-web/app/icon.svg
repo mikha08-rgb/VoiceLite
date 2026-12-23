@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
-  <!-- VoiceLite Logo - Minimalist Microphone -->
-  
-  <!-- Mic capsule -->
-  <rect x="70" y="35" width="60" height="90" rx="30" fill="#7c3aed"/>
-  
-  <!-- Mic bracket -->
-  <path d="M 50 125 Q 50 155 100 155 Q 150 155 150 125" 
-        stroke="#7c3aed" stroke-width="12" fill="none" stroke-linecap="round"/>
-  
-  <!-- Vertical stand -->
-  <line x1="100" y1="155" x2="100" y2="172" 
-        stroke="#7c3aed" stroke-width="12" stroke-linecap="round"/>
-  
-  <!-- Base -->
-  <line x1="70" y1="172" x2="130" y2="172" 
-        stroke="#7c3aed" stroke-width="12" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7.5" fill="#000"/><circle cx="7" cy="16" r="2.6" fill="#FF3B2F"/><g fill="#fff"><rect x="12" y="13" width="2.2" height="6" rx="1.1"/><rect x="15.4" y="10" width="2.2" height="12" rx="1.1"/><rect x="18.8" y="8.5" width="2.2" height="15" rx="1.1"/><rect x="22.2" y="11.5" width="2.2" height="9" rx="1.1"/><rect x="25.6" y="13" width="2.2" height="6" rx="1.1"/></g></svg>

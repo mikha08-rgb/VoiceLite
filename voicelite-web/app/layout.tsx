@@ -14,34 +14,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();
-
 export const metadata: Metadata = {
-  title: "VoiceLite - Instant Offline Voice Typing for Windows | Privacy-First Speech-to-Text",
-  description: "Turn your voice into text instantly in ANY Windows app. 100% offline speech-to-text powered by NVIDIA Parakeet TDT 0.6B v3. Global hotkey, <200ms latency. No internet required, your voice never leaves your PC.",
-  keywords: [
-    "voice typing",
-    "speech to text",
-    "Windows voice typing",
-    "offline transcription",
-    "Parakeet TDT",
-    "NVIDIA NeMo",
-    "Sherpa-ONNX",
-    "voice recognition",
-    "privacy speech to text",
-    "offline voice typing",
-    "voice to text Windows",
-    "dictation software",
-    "global hotkey typing",
-    "fast speech to text",
-  ],
+  title: "VoiceLite: dictation for Windows that runs on your PC",
+  description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
   authors: [{ name: "VoiceLite Team" }],
   creator: "VoiceLite",
   publisher: "VoiceLite",
   metadataBase: new URL("https://voicelite.app"),
   openGraph: {
-    title: "VoiceLite - Instant Offline Voice Typing for Windows",
-    description: "Turn your voice into text instantly in ANY Windows app. 100% offline with NVIDIA Parakeet TDT 0.6B v3. No internet required after first launch. <200ms latency. Your voice never leaves your PC.",
+    title: "VoiceLite: dictation for Windows that runs on your PC",
+    description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
     type: "website",
     locale: "en_US",
     url: "https://voicelite.app",
@@ -51,14 +33,14 @@ export const metadata: Metadata = {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "VoiceLite - Instant Voice Typing for Windows",
+        alt: "VoiceLite",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "VoiceLite - Instant Offline Voice Typing for Windows",
-    description: "Turn your voice into text instantly. 100% offline, works in any app. <200ms latency. Your voice never leaves your PC.",
+    title: "VoiceLite: dictation for Windows that runs on your PC",
+    description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
     images: ["/og-image.png"],
     creator: "@voicelite",
   },
@@ -85,27 +67,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        {GA_MEASUREMENT_ID && (
-          <>
-            <script
-              async
-              src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
-            />
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `
-                  window.dataLayer = window.dataLayer || [];
-                  function gtag(){dataLayer.push(arguments);}
-                  gtag('js', new Date());
-                  gtag('config', '${GA_MEASUREMENT_ID}');
-                `,
-              }}
-            />
-          </>
-        )}
-      </head>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ThemeProvider>{children}</ThemeProvider>
       </body>

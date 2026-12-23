@@ -155,7 +155,7 @@ namespace VoiceLite.Controls
                 Manifest = manifest,
                 DisplayName = "Parakeet v3 (int8)",
                 Description =
-                    "Multilingual (25 EU languages), transducer architecture — no silence hallucinations. ~487MB download.",
+                    "Multilingual (25 EU languages), transducer architecture — no silence hallucinations. ~488MB download.",
                 FileSizeMB = (int)(manifest.ArchiveSizeBytes / 1_000_000),
                 IsSelectable = true
             });

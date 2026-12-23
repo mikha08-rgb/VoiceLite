@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms of Service - VoiceLite",
+  alternates: { canonical: "/terms" },
   description: "VoiceLite terms of service: Pricing details, refund policy, and user agreement for our offline voice typing software.",
 };
 
@@ -10,7 +11,7 @@ export default function TermsOfService() {
     <div className="min-h-screen bg-gray-50 py-12 px-6">
       <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-md p-8">
         <h1 className="text-4xl font-bold text-gray-900 mb-6">Terms of Service</h1>
-        <p className="text-sm text-gray-500 mb-8">Last Updated: January 2025</p>
+        <p className="text-sm text-gray-500 mb-8">Last Updated: December 2026</p>
 
         <div className="prose prose-gray max-w-none">
           <section className="mb-8">
@@ -45,7 +46,7 @@ export default function TermsOfService() {
               >
                 LICENSE
               </a>
-              ). Certain features (Pro models) require a one-time payment.
+              ). Certain features (the custom dictionary and translation to English) require a one-time payment.
             </p>
           </section>
 
@@ -54,7 +55,7 @@ export default function TermsOfService() {
 
             <h3 className="text-xl font-semibold text-gray-800 mb-3">3.1 Free Version</h3>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
-              <li>Access to Tiny AI model only</li>
+              <li>Dictation with the same speech recognition as the Pro version</li>
               <li>Unlimited usage</li>
               <li>100% offline functionality</li>
               <li>No credit card required</li>
@@ -62,7 +63,7 @@ export default function TermsOfService() {
 
             <h3 className="text-xl font-semibold text-gray-800 mb-3">3.2 Pro Version ($20 one-time payment)</h3>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
-              <li>Access to all 6 AI models (Tiny, Swift, Pro, Elite, Turbo, Ultra)</li>
+              <li>Custom dictionary, and translation of short Spanish, French and German dictations to English text</li>
               <li>Unlimited usage</li>
               <li>Priority email support</li>
               <li>Offline functionality (license validation requires one-time internet connection)</li>

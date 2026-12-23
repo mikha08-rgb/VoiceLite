@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Privacy Policy - VoiceLite",
+  alternates: { canonical: "/privacy" },
   description: "VoiceLite privacy policy: 100% offline voice processing, GDPR compliance, and data protection. Your voice never leaves your device.",
 };
 
@@ -10,7 +11,7 @@ export default function PrivacyPolicy() {
     <div className="min-h-screen bg-gray-50 py-12 px-6">
       <div className="max-w-4xl mx-auto bg-white rounded-lg shadow-md p-8">
         <h1 className="text-4xl font-bold text-gray-900 mb-6">Privacy Policy</h1>
-        <p className="text-sm text-gray-500 mb-8">Last Updated: January 2025</p>
+        <p className="text-sm text-gray-500 mb-8">Last Updated: December 2026</p>
 
         <div className="prose prose-gray max-w-none">
           <section className="mb-8">
@@ -36,9 +37,9 @@ export default function PrivacyPolicy() {
             </p>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li><strong>Voice recordings:</strong> Temporary audio files are created during transcription and immediately deleted after processing</li>
-              <li><strong>Transcribed text:</strong> All text output remains on your device</li>
-              <li><strong>Application settings:</strong> Hotkey preferences, model selection, and UI settings stored in %APPDATA%\VoiceLite\</li>
-              <li><strong>Local error logs:</strong> The app automatically logs errors to %APPDATA%\VoiceLite\logs\ for troubleshooting. These logs are stored only on your device and are never transmitted to our servers. You can delete log files at any time.</li>
+              <li><strong>Transcribed text:</strong> All text output remains on your device. The app keeps a history of recent dictations on your PC. Items older than 7 days are removed when VoiceLite starts, and you can delete them at any time</li>
+              <li><strong>Application settings:</strong> Hotkey preferences, model selection, and UI settings stored in %LOCALAPPDATA%\VoiceLite\</li>
+              <li><strong>Local error logs:</strong> The app automatically logs errors to %LOCALAPPDATA%\VoiceLite\logs\ for troubleshooting. These logs are stored only on your device and are never transmitted to our servers. You can delete log files at any time.</li>
             </ul>
 
             <h3 className="text-xl font-semibold text-gray-800 mb-3">2.2 Information We Collect (Pro Version Only)</h3>
@@ -47,21 +48,20 @@ export default function PrivacyPolicy() {
             </p>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li><strong>Payment information:</strong> Processed securely by Stripe (we never see your full credit card details)</li>
-              <li><strong>Email address:</strong> For subscription management, receipts, and support communications</li>
+              <li><strong>Email address:</strong> For license delivery, receipts, and support communications</li>
               <li><strong>License activation data:</strong> To prevent license sharing, we collect:
                 <ul className="list-disc pl-6 mt-2 space-y-1">
-                  <li>CPU Processor ID (hashed with SHA-256)</li>
-                  <li>Windows Machine GUID from system registry (hashed with SHA-256)</li>
-                  <li>These are combined and cryptographically hashed to create an anonymous device fingerprint</li>
-                  <li>The original hardware IDs are never transmitted or stored - only the final hash</li>
+                  <li>Your CPU, motherboard and BIOS identifiers, combined and hashed with SHA-256. Only the hashes are sent, never the original identifiers</li>
+                  <li>Your Windows computer name</li>
                 </ul>
               </li>
             </ul>
 
-            <h3 className="text-xl font-semibold text-gray-800 mb-3">2.3 Website Analytics (Optional)</h3>
+            <h3 className="text-xl font-semibold text-gray-800 mb-3">2.3 Website</h3>
             <p className="text-gray-700 mb-4">
-              Our website may use basic analytics to understand visitor traffic. We do not use tracking cookies
-              that follow you across websites.
+              Our website does not use analytics or tracking cookies. Like any website, our servers see your IP
+              address. We use it to limit abuse, and may keep it with records of license activity. If you send us feedback through the website, we receive your
+              message, your browser type, and your email address if you choose to give it.
             </p>
           </section>
 
@@ -69,9 +69,9 @@ export default function PrivacyPolicy() {
             <h2 className="text-2xl font-semibold text-gray-900 mb-4">3. How We Use Your Information</h2>
             <p className="text-gray-700 mb-4">We use collected information only for:</p>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
-              <li><strong>Subscription Management:</strong> Processing payments, managing Pro licenses, sending receipts</li>
+              <li><strong>License Management:</strong> Processing payments, managing Pro licenses, sending receipts</li>
               <li><strong>Customer Support:</strong> Responding to inquiries and troubleshooting issues</li>
-              <li><strong>Product Improvements:</strong> Anonymous error reports (if you opt-in) to fix bugs</li>
+              <li><strong>Product Improvements:</strong> Reading the feedback you choose to send us</li>
               <li><strong>Legal Compliance:</strong> Complying with applicable laws and regulations</li>
             </ul>
             <p className="text-gray-700">
@@ -91,7 +91,7 @@ export default function PrivacyPolicy() {
               processor. We never store your payment card details.
             </p>
             <p className="text-gray-700 mb-4">
-              <strong>Account Data:</strong> Email addresses and subscription information are stored securely
+              <strong>Account Data:</strong> Email addresses and license information are stored securely
               with industry-standard encryption.
             </p>
           </section>
@@ -101,15 +101,22 @@ export default function PrivacyPolicy() {
             <p className="text-gray-700 mb-4">We use the following third-party services:</p>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li>
-                <strong>Stripe:</strong> Payment processing and subscription management (
+                <strong>Stripe:</strong> Payment processing (
                 <a href="https://stripe.com/privacy" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
                   Stripe Privacy Policy
                 </a>)
               </li>
               <li>
-                <strong>Resend:</strong> Transactional email delivery (receipts and subscription confirmations) (
+                <strong>Resend:</strong> Transactional email delivery (license keys and receipts) (
                 <a href="https://resend.com/legal/privacy-policy" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
                   Resend Privacy Policy
+                </a>)
+              </li>
+              <li>
+                <strong>GitHub:</strong> The app downloads its speech model and updates from GitHub, and checks there once a
+                day for a new version. GitHub sees your IP address when it does (
+                <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                  GitHub Privacy Statement
                 </a>)
               </li>
             </ul>
@@ -145,7 +152,7 @@ export default function PrivacyPolicy() {
             <h2 className="text-2xl font-semibold text-gray-900 mb-4">7. Data Retention</h2>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li><strong>Voice recordings:</strong> Deleted immediately after transcription (never stored)</li>
-              <li><strong>Subscription data:</strong> Retained while your subscription is active, plus 7 years for tax/legal compliance</li>
+              <li><strong>License data:</strong> Retained while your license is active, plus 7 years for tax/legal compliance</li>
               <li><strong>Account data:</strong> Deleted within 30 days of account closure upon request</li>
             </ul>
           </section>
