@@ -7,6 +7,7 @@ using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using SherpaOnnx;
 using VoiceLite.Models;
+using VoiceLite.Services.Audio;
 
 namespace VoiceLite.Services
 {
@@ -475,12 +476,21 @@ namespace VoiceLite.Services
                 // the semaphore until the native call actually returns (never abandon the task —
                 // the recognizer must not be disposed under a live Decode). A result that arrives
                 // after the UI gave up is discarded via the dictation session id in MainWindow.
+                // Canary cannot handle long audio, so translation decodes it in short pieces;
+                // cancellation and the timeout also take effect between those.
                 string rawResult = await Task.Run(() =>
                 {
-                    using var sherpaStream = rec.CreateStream();
-                    sherpaStream.AcceptWaveform(16000, samples);
-                    rec.Decode(sherpaStream);
-                    return sherpaStream.Result.Text ?? string.Empty;
+                    string Decode(float[] audio)
+                    {
+                        using var sherpaStream = rec.CreateStream();
+                        sherpaStream.AcceptWaveform(16000, audio);
+                        rec.Decode(sherpaStream);
+                        return sherpaStream.Result.Text ?? string.Empty;
+                    }
+
+                    return translateToEnglish
+                        ? SpeechSplitter.DecodeInPieces(samples, Decode, linkedCts.Token)
+                        : Decode(samples);
                 }, linkedCts.Token).ConfigureAwait(false);
 
                 rawResult = rawResult.Trim();
