@@ -6,8 +6,8 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
-using SharpCompress.Archives;
 using SharpCompress.Common;
+using SharpCompress.Readers;
 
 namespace VoiceLite.Services
 {
@@ -438,12 +438,18 @@ namespace VoiceLite.Services
             Directory.CreateDirectory(targetDirectory);
             var wanted = new HashSet<string>(requiredFiles, StringComparer.OrdinalIgnoreCase);
 
-            using var archive = ArchiveFactory.OpenArchive(
-                tarBz2Path,
-                new SharpCompress.Readers.ReaderOptions());
-            foreach (var entry in archive.Entries)
+            // Forward-only reader, not ArchiveFactory: with SharpCompress 0.48.1 the archive
+            // API throws "Failed to read TAR header" when it has to step over an unread
+            // entry in the upstream Parakeet .tar.bz2 (README.md sits between the model
+            // files in the 2026-12-14 upload).
+            using var archiveStream = File.OpenRead(tarBz2Path);
+            using var reader = ReaderFactory.OpenReader(
+                archiveStream,
+                new ReaderOptions());
+            while (reader.MoveToNextEntry())
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                var entry = reader.Entry;
                 if (entry.IsDirectory)
                     continue;
 
@@ -452,7 +458,7 @@ namespace VoiceLite.Services
                     continue;
 
                 var destinationPath = Path.Combine(targetDirectory, entryName);
-                entry.WriteToFile(
+                reader.WriteEntryToFile(
                     destinationPath,
                     new ExtractionOptions { Overwrite = true });
             }

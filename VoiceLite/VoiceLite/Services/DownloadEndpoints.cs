@@ -44,9 +44,9 @@ namespace VoiceLite.Services
 
         // Exact GitHub release-asset metadata. If upstream intentionally replaces an
         // archive, review the new contents first, then update size and hash together.
-        internal const long ParakeetV3Int8ArchiveSize = 487_170_055;
+        internal const long ParakeetV3Int8ArchiveSize = 488_251_891;
         internal const string ParakeetV3Int8Sha256 =
-            "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf";
+            "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1";
         internal const long CanaryTranslationInt8ArchiveSize = 153_692_328;
         internal const string CanaryTranslationInt8Sha256 =
             "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9";
