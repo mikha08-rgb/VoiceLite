@@ -123,7 +123,7 @@ export async function sendLicenseEmail({
       <h3 style="margin-top: 0; color: #1f2937; font-size: 18px;">✨ What's Included:</h3>
       <ul style="color: #4b5563; padding-left: 20px; margin: 10px 0; list-style: none;">
         <li style="margin: 8px 0;">✓ <strong>Custom dictionary</strong>: names and unusual words, written your way</li>
-        <li style="margin: 8px 0;">✓ <strong>Translate to English</strong>: speak Spanish, French or German and get English text</li>
+        <li style="margin: 8px 0;">✓ <strong>Translate to English</strong>: speak Spanish, French or German, about 20 seconds at a time, and get English text</li>
         <li style="margin: 8px 0;">✓ Use it on <strong>up to 3 PCs</strong></li>
         <li style="margin: 8px 0;">✓ <strong>Priority email support</strong></li>
         <li style="margin: 8px 0;">✓ Supports continued VoiceLite development</li>
@@ -175,12 +175,11 @@ How to Activate:
 
 What's Included:
 ✓ Custom dictionary: names and unusual words, written your way
-✓ Translate to English: speak Spanish, French or German and get English text
+✓ Translate to English: speak Spanish, French or German, about 20 seconds at a time, and get English text
 ✓ Use it on up to 3 PCs
 ✓ Priority email support
 ✓ Supports continued VoiceLite development
 
-Note: As of v2.0, speech recognition accuracy is identical for Free and Pro tiers (NVIDIA Parakeet v3). Pro features are being redesigned — your license is preserved.
 
 Download latest version:
 https://github.com/mikha08-rgb/VoiceLite/releases/latest
@@ -211,6 +210,7 @@ Need help? Just reply to this email.
       const result = await resend.emails.send({
         from: fromEmail,
         to: email,
+        replyTo: 'basementhustlellc@gmail.com',
         subject: 'Your VoiceLite Pro License Key',
         html,
         text,

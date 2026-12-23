@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms of Service - VoiceLite",
+  alternates: { canonical: "/terms" },
   description: "VoiceLite terms of service: Pricing details, refund policy, and user agreement for our offline voice typing software.",
 };
 
@@ -62,7 +63,7 @@ export default function TermsOfService() {
 
             <h3 className="text-xl font-semibold text-gray-800 mb-3">3.2 Pro Version ($20 one-time payment)</h3>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
-              <li>Custom dictionary, and translation of Spanish, French and German speech to English text</li>
+              <li>Custom dictionary, and translation of short Spanish, French and German dictations to English text</li>
               <li>Unlimited usage</li>
               <li>Priority email support</li>
               <li>Offline functionality (license validation requires one-time internet connection)</li>

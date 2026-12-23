@@ -38,9 +38,9 @@ You may NOT:
 
 VoiceLite retains all rights, title, and interest in and to the Software, including all intellectual property rights. This EULA does not grant you ownership of the Software, only a license to use it.
 
-4. SUBSCRIPTION TIERS AND PRICING
+4. TIERS AND PRICING
 
-VoiceLite offers two subscription tiers. As of v2.0, speech recognition accuracy is the same for all users (NVIDIA Parakeet TDT 0.6B v3 model, multilingual, downloaded on first launch). Pro tier features are being redesigned and will return as a set of productivity additions (Voice Shortcuts, Export History, Custom Dictionary, Advanced Settings).
+VoiceLite offers two tiers. Speech recognition accuracy is the same for all users (NVIDIA Parakeet TDT 0.6B v3 model, multilingual, downloaded on first launch). The Pro tier adds a custom dictionary and translation of Spanish, French and German speech to English text.
 
 a) FREE TIER:
    - NVIDIA Parakeet TDT 0.6B v3 speech engine (~488MB, downloaded on first launch)
@@ -51,10 +51,9 @@ a) FREE TIER:
 
 b) PRO TIER:
    - Price: $20 USD (one-time payment, permanent access, no subscription)
-   - Pro tier features are under redesign. Existing licenses are preserved and will automatically unlock new Pro features as they ship (no re-purchase required).
+   - Custom dictionary, and translation of Spanish, French and German speech to English text (optional ~154MB download, for short dictations of about 20 seconds)
    - Device limit: 3 simultaneous activations per license
    - Priority support
-   - Managed via cryptographically signed licenses (Ed25519)
    - Requires one-time online activation per device
 
 All prices are in USD and subject to change with 30 days notice.
@@ -67,7 +66,7 @@ a) VOICE RECORDINGS:
    - Audio files are automatically deleted after transcription
    - No third-party services process your voice data
 
-b) SUBSCRIPTION DATA (Pro Tier Only):
+b) LICENSE DATA (Pro Tier Only):
    - Email address (for account management and license delivery)
    - Payment information (processed securely via Stripe, not stored by VoiceLite)
    - License activation data (device count, activation timestamps)
@@ -91,10 +90,12 @@ For full privacy details, see our Privacy Policy at: https://voicelite.app/priva
 
 6. INTERNET CONNECTION
 
-- FIRST LAUNCH (all users): Internet connection required to download the speech model (~488MB). After download completes, VoiceLite operates fully offline.
+- FIRST LAUNCH (all users): Internet connection required to download the speech model (~488MB). After that, dictation works offline.
 - ONGOING USE (Free Tier): No internet connection required.
 - ONGOING USE (Pro Tier): Internet required only for:
   * Initial license activation (one-time per device)
+  * Downloading the optional translation model (one time, ~154MB)
+- UPDATE CHECKS: The Software checks GitHub for updates once a day. You can turn this off in settings.
 
 Once activated, Pro tier operates offline. There is no periodic re-validation.
 
@@ -102,10 +103,10 @@ Once activated, Pro tier operates offline. There is no periodic re-validation.
 
 PRO LICENSES ($20 one-time):
    - 30-day money-back guarantee from purchase date
-   - No refunds after 30 days or if license has been activated on 3+ devices
-   - Refunds processed via original payment method within 7 business days
+   - No refunds after 30 days
+   - Refunds processed via original payment method within 5-10 business days
 
-To request a refund, contact: basementhustlellc@gmail.com with your license key and reason.
+To request a refund, contact: basementhustlellc@gmail.com with your license key or the email address you used to buy.
 
 8. TERMINATION
 
@@ -180,8 +181,8 @@ https://github.com/mikha08-rgb/VoiceLite
 VoiceLite retains different types of data for varying periods:
 
 a) VOICE RECORDINGS: Deleted immediately after transcription (never stored beyond processing)
-b) TRANSCRIPTION HISTORY: Stored locally on your device only (you control retention in settings)
-c) SUBSCRIPTION DATA: Retained for 7 years after account closure (tax/legal compliance)
+b) TRANSCRIPTION HISTORY: Stored locally on your device only (items older than 7 days are removed when VoiceLite starts, and you can delete them at any time)
+c) LICENSE DATA: Retained for 7 years after account closure (tax/legal compliance)
 d) ANALYTICS DATA: None collected by the desktop application
 e) ERROR LOGS: Stored locally indefinitely until you delete %LOCALAPPDATA%\VoiceLite\logs\
 
@@ -195,7 +196,7 @@ VoiceLite may update the Software to:
 - Add new features
 - Update AI models
 
-Updates may be installed automatically. You may disable auto-updates in settings, but this may impact security and functionality.
+The Software tells you when an update is available and installs it when you choose to. You may turn off update checks in settings, but this may impact security and functionality.
 
 We reserve the right to modify this EULA with 30 days notice via email or in-app notification.
 

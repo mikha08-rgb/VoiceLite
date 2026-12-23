@@ -501,7 +501,7 @@ begin
       // The 640 MB Parakeet speech model and DPAPI-encrypted Pro license live in this dir
       // — losing them is a serious user-visible cost (re-download + re-activate).
       if MsgBox('Also remove your VoiceLite settings, Custom Dictionary entries,'#13#10 +
-                'transcription history, Pro license, and the 640 MB speech model?'#13#10#13#10 +
+                'transcription history, Pro license, and the speech model?'#13#10#13#10 +
                 'Choose NO to keep these (recommended — saves a long re-download if you reinstall).'#13#10 +
                 'Choose YES only if you''re sure you won''t reinstall.',
                 mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then

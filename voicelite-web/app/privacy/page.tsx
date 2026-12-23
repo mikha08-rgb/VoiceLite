@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Privacy Policy - VoiceLite",
+  alternates: { canonical: "/privacy" },
   description: "VoiceLite privacy policy: 100% offline voice processing, GDPR compliance, and data protection. Your voice never leaves your device.",
 };
 
@@ -36,7 +37,7 @@ export default function PrivacyPolicy() {
             </p>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li><strong>Voice recordings:</strong> Temporary audio files are created during transcription and immediately deleted after processing</li>
-              <li><strong>Transcribed text:</strong> All text output remains on your device. The app keeps a history of recent dictations on your PC for up to 7 days, and you can delete it at any time</li>
+              <li><strong>Transcribed text:</strong> All text output remains on your device. The app keeps a history of recent dictations on your PC. Items older than 7 days are removed when VoiceLite starts, and you can delete them at any time</li>
               <li><strong>Application settings:</strong> Hotkey preferences, model selection, and UI settings stored in %LOCALAPPDATA%\VoiceLite\</li>
               <li><strong>Local error logs:</strong> The app automatically logs errors to %LOCALAPPDATA%\VoiceLite\logs\ for troubleshooting. These logs are stored only on your device and are never transmitted to our servers. You can delete log files at any time.</li>
             </ul>
@@ -59,7 +60,7 @@ export default function PrivacyPolicy() {
             <h3 className="text-xl font-semibold text-gray-800 mb-3">2.3 Website</h3>
             <p className="text-gray-700 mb-4">
               Our website does not use analytics or tracking cookies. Like any website, our servers see your IP
-              address, which we use to limit abuse. If you send us feedback through the website, we receive your
+              address. We use it to limit abuse, and may keep it with records of license activity. If you send us feedback through the website, we receive your
               message, your browser type, and your email address if you choose to give it.
             </p>
           </section>
@@ -109,6 +110,13 @@ export default function PrivacyPolicy() {
                 <strong>Resend:</strong> Transactional email delivery (license keys and receipts) (
                 <a href="https://resend.com/legal/privacy-policy" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
                   Resend Privacy Policy
+                </a>)
+              </li>
+              <li>
+                <strong>GitHub:</strong> The app downloads its speech model and updates from GitHub, and checks there once a
+                day for a new version. GitHub sees your IP address when it does (
+                <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                  GitHub Privacy Statement
                 </a>)
               </li>
             </ul>

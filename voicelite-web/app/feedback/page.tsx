@@ -1,5 +1,8 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import FeedbackFormClient from './feedback-form-client';
+
+export const metadata: Metadata = { title: 'Feedback - VoiceLite', alternates: { canonical: '/feedback' } };
 
 // Disable prerendering for this page since it uses useSearchParams
 export const dynamic = 'force-dynamic';
