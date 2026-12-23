@@ -4,6 +4,18 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.5.3] - 2026-12-22
+
+### Fixed
+- **New installs can download the speech model again.** The model file was replaced at its source, so VoiceLite refused the new file and setup could not finish. VoiceLite now expects the current file and unpacks it correctly.
+- If the model download still fails, the message now says in plain words what to try.
+
+### Changed
+- The speech model now downloads from VoiceLite's own GitHub page first. If that does not work, VoiceLite tries the original source automatically. Both downloads are checked before they are used.
+- The first-launch text now shows the real download size, about 488 MB.
+
+If VoiceLite already works on your PC, your speech model stays as it is and is not downloaded again.
+
 ## [2.5.2] - 2026-09-22
 
 ### Fixed

@@ -15,20 +15,22 @@ namespace VoiceLite.Services
         };
 
         /// <summary>
-        /// Upstream URL hosted by k2-fsa on GitHub Releases. Roughly 640MB tarball
-        /// containing encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx, tokens.txt.
+        /// Our own copy of the Parakeet archive (~488MB download), tried first. It holds
+        /// encoder.int8.onnx, decoder.int8.onnx, joiner.int8.onnx and tokens.txt.
         /// </summary>
         /// <remarks>
-        /// TODO(launch-blocker): mirror this tarball on VoiceLite-controlled hosting
-        /// (e.g. our own GitHub Releases) and point this constant at the mirror.
-        /// RISK: every new customer's first-launch onboarding downloads from this
-        /// k2-fsa GitHub Releases asset — a third party we don't control. If they
-        /// rename/delete the asset, retag the release, or GitHub throttles the asset
-        /// under our launch-day traffic, onboarding breaks for 100% of new installs
-        /// (the app ships without the model and cannot transcribe until this URL works).
-        /// Mirroring also insulates k2-fsa from our bandwidth.
+        /// The release tag is dated on purpose: never replace this asset in place, shipped
+        /// apps pin its exact size and hash. A new archive gets a new tag.
         /// </remarks>
         public const string ParakeetV3Int8 =
+            "https://github.com/mikha08-rgb/VoiceLite/releases/download/model-parakeet-v3-2026-12/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2";
+
+        /// <summary>
+        /// The same archive at its original k2-fsa address, used when our copy fails.
+        /// Upstream replaces this file without notice (twice in late 2026), after which
+        /// the size/hash check refuses it, so it is only the fallback.
+        /// </summary>
+        public const string ParakeetV3Int8Upstream =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2";
 
         /// <summary>
@@ -37,16 +39,16 @@ namespace VoiceLite.Services
         /// </summary>
         /// <remarks>
         /// TODO: mirror this bundle on VoiceLite-controlled hosting for the same
-        /// availability reason documented on <see cref="ParakeetV3Int8"/>.
+        /// reason documented on <see cref="ParakeetV3Int8Upstream"/>.
         /// </remarks>
         public const string CanaryTranslationInt8 =
             "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2";
 
         // Exact GitHub release-asset metadata. If upstream intentionally replaces an
         // archive, review the new contents first, then update size and hash together.
-        internal const long ParakeetV3Int8ArchiveSize = 487_170_055;
+        internal const long ParakeetV3Int8ArchiveSize = 488_251_891;
         internal const string ParakeetV3Int8Sha256 =
-            "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf";
+            "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1";
         internal const long CanaryTranslationInt8ArchiveSize = 153_692_328;
         internal const string CanaryTranslationInt8Sha256 =
             "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9";
@@ -79,7 +81,8 @@ namespace VoiceLite.Services
                 ParakeetV3Int8ArchiveSize,
                 ParakeetV3Int8Sha256,
                 ArchiveDiskSpaceBytes: 700_000_000,
-                ExtractedDiskSpaceBytes: 800_000_000),
+                ExtractedDiskSpaceBytes: 800_000_000,
+                FallbackDownloadUri: new System.Uri(ParakeetV3Int8Upstream)),
 
             TranslationModelResolverService.ModelId => new ModelManifest(
                 TranslationModelResolverService.ModelId,

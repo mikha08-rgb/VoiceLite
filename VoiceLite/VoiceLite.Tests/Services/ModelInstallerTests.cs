@@ -1,7 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Threading;
 using System.Threading.Tasks;
 using AwesomeAssertions;
+using SharpCompress.Common;
+using SharpCompress.Writers;
 using VoiceLite.Services;
 using Xunit;
 
@@ -82,12 +89,285 @@ namespace VoiceLite.Tests.Services
                 TranslationModelResolverService.ModelId,
                 Path.Combine(tempRoot, "canary"));
 
-            parakeet.ArchiveSizeBytes.Should().Be(487_170_055);
+            parakeet.ArchiveSizeBytes.Should().Be(488_251_891);
             parakeet.ArchiveSha256.Should().Be(
-                "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf");
+                "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1");
+            parakeet.DownloadUri.AbsoluteUri.Should().StartWith(
+                "https://github.com/mikha08-rgb/VoiceLite/releases/download/model-parakeet-v3-2026-12/");
+            parakeet.FallbackDownloadUri!.AbsoluteUri.Should().StartWith(
+                "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/");
+            canary.FallbackDownloadUri.Should().BeNull();
             canary.ArchiveSizeBytes.Should().Be(153_692_328);
             canary.ArchiveSha256.Should().Be(
                 "7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9");
+        }
+
+        [Fact]
+        public async Task InstallAsync_ExtractsRequiredFiles_WhenArchiveHasOtherEntriesBetweenThem()
+        {
+            // Same shape as the upstream Parakeet bundle (2026-12-14 upload): a README
+            // between the model files, test clips after them.
+            var random = new Random(20261214);
+            var archivePath = Path.Combine(tempRoot, "bundle.tar.bz2");
+            using (var archiveStream = File.Create(archivePath))
+            using (var writer = WriterFactory.OpenWriter(
+                       archiveStream,
+                       ArchiveType.Tar,
+                       new WriterOptions(CompressionType.BZip2)))
+            {
+                WriteArchiveEntry(writer, random, "bundle/tokens.txt", 93_939);
+                WriteArchiveEntry(writer, random, "bundle/README.md", 4_905);
+                WriteArchiveEntry(writer, random, "bundle/model.bin", 300_000);
+                WriteArchiveEntry(writer, random, "bundle/test_wavs/en.wav", 184_608);
+            }
+
+            var archiveBytes = await File.ReadAllBytesAsync(archivePath);
+            var manifest = new ModelManifest(
+                "test-model",
+                new Uri("https://example.test/model.tar.bz2"),
+                Path.Combine(tempRoot, "model"),
+                new[] { "tokens.txt", "model.bin" },
+                "voicelite-test-model",
+                archiveBytes.Length,
+                Convert.ToHexString(SHA256.HashData(archiveBytes)),
+                ArchiveDiskSpaceBytes: archiveBytes.Length,
+                ExtractedDiskSpaceBytes: 1);
+            using var httpClient = new HttpClient(new FixedContentHandler(archiveBytes));
+
+            await new ModelInstaller(httpClient).InstallAsync(
+                manifest,
+                progress: null,
+                CancellationToken.None);
+
+            new FileInfo(Path.Combine(manifest.ModelDirectory, "tokens.txt")).Length
+                .Should().Be(93_939);
+            new FileInfo(Path.Combine(manifest.ModelDirectory, "model.bin")).Length
+                .Should().Be(300_000);
+            Directory.GetFiles(manifest.ModelDirectory).Should().HaveCount(2);
+        }
+
+        [Theory]
+        [InlineData("404")]
+        [InlineData("wrong-length")]
+        [InlineData("short-body")]
+        [InlineData("wrong-hash")]
+        [InlineData("network")]
+        [InlineData("network-mid-download")]
+        public async Task InstallAsync_FirstAddressFails_InstallsFromFallback(string failure)
+        {
+            var (manifest, archive) = CreateInstallableManifest();
+            var handler = new TwoAddressHandler(
+                () => FailingResponse(failure, archive),
+                () => Ok(new ByteArrayContent(archive)));
+            using var httpClient = new HttpClient(handler);
+
+            await new ModelInstaller(httpClient).InstallAsync(
+                manifest, progress: null, CancellationToken.None);
+
+            handler.Requests.Should().Equal(manifest.DownloadUri, manifest.FallbackDownloadUri!);
+            ModelInstaller.HasRequiredModelFiles(manifest).Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task InstallAsync_FirstAddressWorks_NeverAsksTheFallback()
+        {
+            var (manifest, archive) = CreateInstallableManifest();
+            var handler = new TwoAddressHandler(
+                () => Ok(new ByteArrayContent(archive)),
+                () => throw new InvalidOperationException("fallback must not be used"));
+            using var httpClient = new HttpClient(handler);
+
+            await new ModelInstaller(httpClient).InstallAsync(
+                manifest, progress: null, CancellationToken.None);
+
+            handler.Requests.Should().Equal(manifest.DownloadUri);
+        }
+
+        [Theory]
+        [InlineData("404")]
+        [InlineData("wrong-hash")]
+        public async Task InstallAsync_BothAddressesFail_ThrowsPlainMessageAndKeepsWorkingModel(string failure)
+        {
+            var (manifest, archive) = CreateInstallableManifest();
+            WriteRequiredModel(manifest.ModelDirectory, "known-working-model");
+            var handler = new TwoAddressHandler(
+                () => FailingResponse(failure, archive),
+                () => FailingResponse(failure, archive));
+            using var httpClient = new HttpClient(handler);
+
+            Func<Task> act = () => new ModelInstaller(httpClient).InstallAsync(
+                manifest, progress: null, CancellationToken.None);
+
+            var error = (await act.Should().ThrowAsync<IOException>()
+                .WithMessage("*check your internet connection*")).Which;
+            error.Message.Should().NotContainAny("404", "checksum", "bytes", "http");
+            error.InnerException.Should().NotBeNull();
+            handler.Requests.Should().HaveCount(2);
+            File.ReadAllText(Path.Combine(manifest.ModelDirectory, "model.bin"))
+                .Should().Be("known-working-model");
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task InstallAsync_UserCancels_DoesNotTryTheFallback(bool duringBody)
+        {
+            var (manifest, archive) = CreateInstallableManifest();
+            using var cts = new CancellationTokenSource();
+            var handler = new TwoAddressHandler(
+                () =>
+                {
+                    if (duringBody)
+                        return Ok(new StreamContent(new CallbackStream(cts.Cancel)));
+                    cts.Cancel();
+                    throw new OperationCanceledException(cts.Token);
+                },
+                () => Ok(new ByteArrayContent(archive)));
+            using var httpClient = new HttpClient(handler);
+
+            Func<Task> act = () => new ModelInstaller(httpClient).InstallAsync(
+                manifest, progress: null, cts.Token);
+
+            await act.Should().ThrowAsync<OperationCanceledException>();
+            handler.Requests.Should().Equal(manifest.DownloadUri);
+            Directory.Exists(manifest.ModelDirectory).Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task InstallAsync_DiskFull_KeepsItsOwnMessageAndDoesNotDownloadAgain()
+        {
+            var (manifest, archive) = CreateInstallableManifest();
+            var diskFull = new IOException("There is not enough space on the disk.", unchecked((int)0x80070070));
+            var handler = new TwoAddressHandler(
+                () => Ok(new StreamContent(new CallbackStream(() => throw diskFull))),
+                () => Ok(new ByteArrayContent(archive)));
+            using var httpClient = new HttpClient(handler);
+
+            Func<Task> act = () => new ModelInstaller(httpClient).InstallAsync(
+                manifest, progress: null, CancellationToken.None);
+
+            (await act.Should().ThrowAsync<IOException>()).Which.Should().BeSameAs(diskFull);
+            handler.Requests.Should().Equal(manifest.DownloadUri);
+        }
+
+        private (ModelManifest Manifest, byte[] Archive) CreateInstallableManifest()
+        {
+            using var buffer = new MemoryStream();
+            using (var writer = WriterFactory.OpenWriter(
+                       buffer,
+                       ArchiveType.Tar,
+                       new WriterOptions(CompressionType.BZip2) { LeaveStreamOpen = true }))
+            {
+                WriteArchiveEntry(writer, new Random(1), "bundle/model.bin", 100_000);
+            }
+
+            var archive = buffer.ToArray();
+            var manifest = CreateManifest(
+                archive.Length,
+                Convert.ToHexString(SHA256.HashData(archive))) with
+            {
+                FallbackDownloadUri = new Uri("https://fallback.test/model.tar.bz2")
+            };
+            return (manifest, archive);
+        }
+
+        private static HttpResponseMessage Ok(HttpContent content) =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+
+        private static HttpResponseMessage FailingResponse(string failure, byte[] archive)
+        {
+            switch (failure)
+            {
+                case "404":
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                case "wrong-length": // announced in Content-Length
+                    return Ok(new ByteArrayContent(new byte[archive.Length + 1]));
+                case "short-body": // no Content-Length, stream just ends early
+                    return Ok(new StreamContent(new CallbackStream(() => { })));
+                case "wrong-hash":
+                    return Ok(new ByteArrayContent(new byte[archive.Length]));
+                case "network":
+                    throw new HttpRequestException("No such host is known.");
+                case "network-mid-download":
+                    return Ok(new StreamContent(new CallbackStream(
+                        () => throw new IOException("The connection was reset."))));
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(failure));
+            }
+        }
+
+        /// <summary>Serves 100 bytes, then runs the callback on the next read and ends.</summary>
+        private sealed class CallbackStream : MemoryStream
+        {
+            private readonly Action onSecondRead;
+            private int reads;
+
+            public CallbackStream(Action onSecondRead) : base(new byte[100]) =>
+                this.onSecondRead = onSecondRead;
+
+            public override bool CanSeek => false; // no Content-Length
+
+            public override ValueTask<int> ReadAsync(
+                Memory<byte> buffer,
+                CancellationToken cancellationToken = default)
+            {
+                if (++reads == 2)
+                    onSecondRead();
+                cancellationToken.ThrowIfCancellationRequested();
+                return base.ReadAsync(buffer, cancellationToken);
+            }
+        }
+
+        private sealed class TwoAddressHandler : HttpMessageHandler
+        {
+            private readonly Func<HttpResponseMessage> first;
+            private readonly Func<HttpResponseMessage> fallback;
+
+            public TwoAddressHandler(
+                Func<HttpResponseMessage> first,
+                Func<HttpResponseMessage> fallback)
+            {
+                this.first = first;
+                this.fallback = fallback;
+            }
+
+            public List<Uri> Requests { get; } = new();
+
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken)
+            {
+                Requests.Add(request.RequestUri!);
+                return Task.FromResult(
+                    request.RequestUri!.Host == "fallback.test" ? fallback() : first());
+            }
+        }
+
+        private static void WriteArchiveEntry(
+            IWriter writer,
+            Random random,
+            string entryPath,
+            int length)
+        {
+            var contents = new byte[length];
+            random.NextBytes(contents);
+            using var source = new MemoryStream(contents);
+            writer.Write(entryPath, source, DateTime.UtcNow);
+        }
+
+        private sealed class FixedContentHandler : HttpMessageHandler
+        {
+            private readonly byte[] content;
+
+            public FixedContentHandler(byte[] content) => this.content = content;
+
+            protected override Task<HttpResponseMessage> SendAsync(
+                HttpRequestMessage request,
+                CancellationToken cancellationToken) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(content)
+                });
         }
 
         private ModelManifest CreateManifest(
