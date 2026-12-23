@@ -76,7 +76,7 @@ namespace VoiceLite
             // msvcp140. The installer bundles vc_redist.x64.exe and auto-runs it, but
             // antivirus, portable installs, or a manually-killed bootstrapper can leave
             // the user without it. Probe BEFORE the model download UI so we don't make
-            // them sit through a 640MB download only to fail on first transcription.
+            // them sit through a 488MB download only to fail on first transcription.
             if (!IsSherpaNativeLoadable())
             {
                 ShowVCRuntimeMissingDialog();
@@ -107,7 +107,7 @@ namespace VoiceLite
                     }
                     MessageBox.Show(
                         "VoiceLite needs the Parakeet v3 speech model to run.\n\n" +
-                        "Restart VoiceLite when you're ready to download (~640MB).",
+                        "Restart VoiceLite when you're ready to download (~488MB).",
                         "VoiceLite", MessageBoxButton.OK, MessageBoxImage.Information);
                     Shutdown(0);
                     return;
