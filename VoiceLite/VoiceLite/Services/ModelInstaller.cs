@@ -13,8 +13,9 @@ namespace VoiceLite.Services
 {
     /// <summary>
     /// Immutable description of a downloadable speech model. Integrity metadata is
-    /// pinned to the exact upstream release asset so a truncated or replaced archive
-    /// is rejected before any live model files are changed.
+    /// pinned to the exact release asset so a truncated or replaced archive is rejected
+    /// before any live model files are changed. The optional fallback address must serve
+    /// the same archive: size and hash apply to both.
     /// </summary>
     internal sealed record ModelManifest(
         string ModelId,
@@ -25,7 +26,8 @@ namespace VoiceLite.Services
         long ArchiveSizeBytes,
         string ArchiveSha256,
         long ArchiveDiskSpaceBytes,
-        long ExtractedDiskSpaceBytes);
+        long ExtractedDiskSpaceBytes,
+        Uri? FallbackDownloadUri = null);
 
     internal enum ModelInstallStage
     {
@@ -101,14 +103,11 @@ namespace VoiceLite.Services
                     manifest.ArchiveDiskSpaceBytes,
                     manifest.ExtractedDiskSpaceBytes);
 
-                await DownloadArchiveAsync(
+                await DownloadVerifiedArchiveAsync(
                     manifest,
                     tempArchivePath,
                     progress,
                     cancellationToken);
-
-                progress?.Report(new ModelInstallProgress(ModelInstallStage.Verifying, 92));
-                await VerifyArchiveAsync(tempArchivePath, manifest, cancellationToken);
 
                 tempExtractDirectory = Path.Combine(
                     parentDirectory,
@@ -297,8 +296,66 @@ namespace VoiceLite.Services
             }
         }
 
+        /// <summary>
+        /// Leaves a size- and hash-checked archive at <paramref name="destinationPath"/>,
+        /// trying the fallback address when the first one fails for any download reason
+        /// (HTTP error, dead connection, wrong size, wrong hash). A user cancel and a full
+        /// disk are not download failures: they end the install as they are.
+        /// </summary>
+        private async Task DownloadVerifiedArchiveAsync(
+            ModelManifest manifest,
+            string destinationPath,
+            IProgress<ModelInstallProgress>? progress,
+            CancellationToken cancellationToken)
+        {
+            var nextUri = manifest.FallbackDownloadUri;
+            var downloadUri = manifest.DownloadUri;
+            while (true)
+            {
+                try
+                {
+                    await DownloadArchiveAsync(
+                        manifest,
+                        downloadUri,
+                        destinationPath,
+                        progress,
+                        cancellationToken);
+
+                    progress?.Report(new ModelInstallProgress(ModelInstallStage.Verifying, 92));
+                    await VerifyArchiveAsync(destinationPath, manifest, cancellationToken);
+                    return;
+                }
+                catch (Exception ex) when (
+                    ex is HttpRequestException or IOException or InvalidDataException &&
+                    !IsDiskFull(ex) &&
+                    !cancellationToken.IsCancellationRequested)
+                {
+                    ErrorLogger.LogWarning(
+                        $"{manifest.ModelId} download from {downloadUri} failed: {ex.Message}");
+
+                    if (nextUri == null)
+                    {
+                        // Shown to the user as is; the technical reasons are in the log.
+                        throw new IOException(
+                            "The download did not finish correctly. Please check your internet " +
+                            "connection and try again in a few minutes. If it keeps failing, the " +
+                            "download server may be having problems or a firewall may be blocking it.",
+                            ex);
+                    }
+
+                    downloadUri = nextUri;
+                    nextUri = null;
+                }
+            }
+        }
+
+        // ERROR_HANDLE_DISK_FULL / ERROR_DISK_FULL
+        private static bool IsDiskFull(Exception ex) =>
+            ex.HResult is unchecked((int)0x80070027) or unchecked((int)0x80070070);
+
         private async Task DownloadArchiveAsync(
             ModelManifest manifest,
+            Uri downloadUri,
             string destinationPath,
             IProgress<ModelInstallProgress>? progress,
             CancellationToken cancellationToken)
@@ -308,7 +365,7 @@ namespace VoiceLite.Services
 
             using var response = await WrapStall(
                 httpClient.GetAsync(
-                    manifest.DownloadUri,
+                    downloadUri,
                     HttpCompletionOption.ResponseHeadersRead,
                     stallCts.Token),
                 cancellationToken);
