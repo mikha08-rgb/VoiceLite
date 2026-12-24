@@ -4,6 +4,17 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.5.4] - 2026-12-23
+
+### Fixed
+- **Translate to English (Pro) no longer comes back empty so often.** Clear speech, Spanish above all, could give no text at all. VoiceLite now tries again in a slightly different way when that happens.
+- **Translate to English (Pro) now handles long dictations.** Before, sentences could go missing after about 20 to 30 seconds of talking, and very long ones failed. VoiceLite now translates your speech in short pieces, split where you pause, and joins the text.
+
+### Security
+- Updated a bundled component (System.Text.Json) that had two known security issues.
+
+Normal dictation works as before.
+
 ## [2.5.3] - 2026-12-22
 
 ### Fixed

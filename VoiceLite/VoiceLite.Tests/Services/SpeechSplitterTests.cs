@@ -96,20 +96,22 @@ namespace VoiceLite.Tests.Services
             cut.Should().BeInRange(14.0, 14.4);
         }
 
+        private static int WithoutPadding(float[] piece, int attempt) =>
+            piece.Length - 2 * SpeechSplitter.PaddingsTried[attempt];
+
         [Fact]
-        public void DecodeInPieces_JoinsTextInOrder_AndSkipsEmptyResults()
+        public void DecodeInPieces_JoinsTextInOrder()
         {
-            var results = new Queue<string>(new[] { " One.", "", "Two. ", "Three." });
-            int decodedSamples = 0;
+            int decodedSamples = 0, calls = 0;
             var audio = new float[60 * Rate];
 
             var text = SpeechSplitter.DecodeInPieces(audio, piece =>
             {
-                decodedSamples += piece.Length - 2 * SpeechSplitter.PaddingSamples;
-                return results.TryDequeue(out var next) ? next : "";
+                decodedSamples += WithoutPadding(piece, 0);
+                return $" Part {++calls}. ";
             }, CancellationToken.None);
 
-            text.Should().Be("One. Two. Three.");
+            text.Should().Be(string.Join(" ", Enumerable.Range(1, calls).Select(i => $"Part {i}.")));
             decodedSamples.Should().Be(audio.Length);
         }
 
@@ -130,22 +132,71 @@ namespace VoiceLite.Tests.Services
             decoded.Should().Be(1);
         }
 
-        [Fact]
-        public void StuckOutput_IsDecodedAgainInHalves_CoveringTheSameAudio()
+        [Theory]
+        [InlineData("")]
+        [InlineData("In In In In In In In In In In")]
+        public void EmptyOrStuckOutput_IsTriedAgainWithOtherSilence_OnTheSameAudio(string bad)
         {
-            var audio = new float[15 * Rate];
-            var lengths = new List<int>();
+            var audio = Tone(5);
+            var tried = new List<float[]>();
 
             var text = SpeechSplitter.DecodeInPieces(audio, piece =>
             {
-                lengths.Add(piece.Length - 2 * SpeechSplitter.PaddingSamples);
-                return lengths.Count == 1
-                    ? "First " + string.Concat(Enumerable.Repeat("In ", 200))
-                    : $"Part {lengths.Count - 1}.";
+                tried.Add(piece);
+                return tried.Count < 3 ? bad : "Good text.";
+            }, CancellationToken.None);
+
+            text.Should().Be("Good text.");
+            tried.Should().HaveCount(3);
+            for (int i = 0; i < 3; i++)
+            {
+                int pad = SpeechSplitter.PaddingsTried[i];
+                tried[i][..pad].Should().OnlyContain(x => x == 0f);
+                tried[i][^pad..].Should().OnlyContain(x => x == 0f);
+                tried[i][pad..^pad].Should().Equal(audio);
+            }
+        }
+
+        [Fact]
+        public void GoodFirstResult_IsNotDecodedAgain()
+        {
+            int calls = 0;
+
+            SpeechSplitter.DecodeInPieces(Tone(5), _ => { calls++; return "text"; }, CancellationToken.None);
+
+            calls.Should().Be(1);
+        }
+
+        [Fact]
+        public void NoSpeech_GivesNoText_AfterAFewTries()
+        {
+            int calls = 0;
+
+            SpeechSplitter.DecodeInPieces(new float[15 * Rate], _ => { calls++; return ""; }, CancellationToken.None)
+                .Should().BeEmpty();
+
+            calls.Should().Be(3 * SpeechSplitter.PaddingsTried.Length, "the whole piece, then each half once");
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("First In In In In In In In In In In In In")]
+        public void BadOutputOnEveryTry_IsDecodedAgainInHalves_CoveringTheSameAudio(string bad)
+        {
+            var audio = new float[15 * Rate];
+            var halves = new List<int>();
+            int calls = 0;
+
+            var text = SpeechSplitter.DecodeInPieces(audio, piece =>
+            {
+                if (++calls <= SpeechSplitter.PaddingsTried.Length)
+                    return bad;
+                halves.Add(WithoutPadding(piece, 0));
+                return $"Part {halves.Count}.";
             }, CancellationToken.None);
 
             text.Should().Be("Part 1. Part 2.");
-            lengths.Skip(1).Sum().Should().Be(audio.Length);
+            halves.Sum().Should().Be(audio.Length);
         }
 
         [Fact]
@@ -160,7 +211,7 @@ namespace VoiceLite.Tests.Services
             }, CancellationToken.None);
 
             text.Length.Should().BeLessThan(60);
-            calls.Should().BeLessThan(20);
+            calls.Should().BeLessThan(50);
         }
 
         [Fact]
@@ -170,20 +221,6 @@ namespace VoiceLite.Tests.Services
 
             SpeechSplitter.DecodeInPieces(new float[12 * Rate], _ => spoken, CancellationToken.None)
                 .Should().Be(spoken);
-        }
-
-        [Fact]
-        public void EachPiece_IsDecodedWithSilenceAroundUnchangedAudio()
-        {
-            var audio = Tone(3);
-            float[]? decoded = null;
-
-            SpeechSplitter.DecodeInPieces(audio, piece => { decoded = piece; return "text"; }, CancellationToken.None);
-
-            int pad = SpeechSplitter.PaddingSamples;
-            decoded![..pad].Should().OnlyContain(x => x == 0f);
-            decoded[^pad..].Should().OnlyContain(x => x == 0f);
-            decoded[pad..^pad].Should().Equal(audio);
         }
     }
 }

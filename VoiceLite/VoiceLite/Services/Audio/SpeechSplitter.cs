@@ -21,9 +21,11 @@ namespace VoiceLite.Services.Audio
         // Kept back for the last piece: a scrap of a word on its own translates badly.
         internal const int MinPieceSamples = 5 * SampleRate;
 
-        // Silence added around each piece. Speech starting on the very first sample makes the
-        // model far more likely to get stuck or skip a sentence (measured on es/fr/de).
-        internal const int PaddingSamples = SampleRate * 3 / 10;
+        // Silence added around each piece, in the order tried. The model often returns nothing
+        // at all, or gets stuck, on perfectly clear speech, and a slightly different start gets
+        // it going again. Without silence it returned nothing for 40 of 122 short Spanish clips,
+        // with 0.6 s for 1. It returned nothing for noise either way, so retrying invents no text.
+        internal static readonly int[] PaddingsTried = { SampleRate * 6 / 10, SampleRate * 3 / 10, 0 };
 
         private const int FrameSamples = SampleRate / 50; // 20 ms
         private const int QuietFrames = 20;               // 400 ms: favours sentence pauses over commas
@@ -65,23 +67,33 @@ namespace VoiceLite.Services.Audio
         private static void DecodePiece(
             float[] piece, Func<float[], string> decode, List<string> texts, CancellationToken cancellationToken)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var padded = new float[piece.Length + 2 * PaddingSamples];
-            piece.CopyTo(padded, PaddingSamples);
-            var text = decode(padded).Trim();
-
-            if (StuckRepeat.IsMatch(text))
+            var text = string.Empty;
+            foreach (int padding in PaddingsTried)
             {
-                if (piece.Length >= MinPieceSamples)
-                {
-                    // Different audio boundaries get it unstuck: decode the two halves instead.
-                    int cut = FindQuietestCut(piece, 0, piece.Length / 3, piece.Length * 2 / 3, piece.Length / 2);
-                    DecodePiece(piece[..cut], decode, texts, cancellationToken);
-                    DecodePiece(piece[cut..], decode, texts, cancellationToken);
-                    return;
-                }
-                text = StuckRepeat.Replace(text, "$1").Trim();
+                cancellationToken.ThrowIfCancellationRequested();
+                var padded = new float[piece.Length + 2 * padding];
+                piece.CopyTo(padded, padding);
+                var attempt = decode(padded).Trim();
+                if (attempt.Length == 0)
+                    continue;
+                text = attempt;
+                if (!StuckRepeat.IsMatch(text))
+                    break;
             }
+
+            bool stuck = StuckRepeat.IsMatch(text);
+            // Nothing at all may also mean nobody spoke, so that is worth fewer extra decodes.
+            if (piece.Length >= (stuck ? MinPieceSamples : 2 * MinPieceSamples) && (stuck || text.Length == 0))
+            {
+                // Different audio boundaries get it going: decode the two halves instead.
+                int cut = FindQuietestCut(piece, 0, piece.Length / 3, piece.Length * 2 / 3, piece.Length / 2);
+                DecodePiece(piece[..cut], decode, texts, cancellationToken);
+                DecodePiece(piece[cut..], decode, texts, cancellationToken);
+                return;
+            }
+
+            if (stuck)
+                text = StuckRepeat.Replace(text, "$1").Trim();
 
             if (text.Length > 0)
                 texts.Add(text);

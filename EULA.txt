@@ -51,7 +51,7 @@ a) FREE TIER:
 
 b) PRO TIER:
    - Price: $20 USD (one-time payment, permanent access)
-   - Custom dictionary, and translation of Spanish, French and German speech to English text (optional ~154MB download, for short dictations of about 20 seconds)
+   - Custom dictionary, and translation of Spanish, French and German speech to English text (optional ~154MB download)
    - Device limit: 3 simultaneous activations per license
    - Priority support
    - Requires one-time online activation per device
