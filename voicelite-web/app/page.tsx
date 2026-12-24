@@ -11,7 +11,7 @@ const QUESTIONS = [
   { q: 'What do I get with Pro?', a: 'Two things: your own list of words and how you want them written, and Spanish, French or German speech turned into English text. Dictation itself is the same in both, with the same accuracy.' },
   { q: 'Do I need a powerful computer?', a: 'No. It runs on the processor, so you don\'t need a graphics card. You need 64-bit Windows 10 or 11 and about 2 GB of free disk space to set it up.' },
   { q: 'Which languages does it work in?', a: 'It uses NVIDIA\'s Parakeet v3 speech model, which recognizes 25 European languages, including English, Spanish, French and German. You don\'t have to pick one. The app itself is in English.' },
-  { q: 'How long can I talk?', a: 'Up to five minutes at a time when you press to start and stop. If you hit the limit, it stops and types what you\'ve said so far. Dictations of a minute or two come out more accurate than very long ones. Translation is made for short ones, about 20 seconds at a time.' },
+  { q: 'How long can I talk?', a: 'Up to five minutes at a time when you press to start and stop. If you hit the limit, it stops and types what you\'ve said so far. Dictations of a minute or two come out more accurate than very long ones.' },
   { q: 'Why does Windows warn me when I install it?', a: 'The installer isn\'t signed with a paid certificate, so Windows may say it doesn\'t recognize it. Choose More info, then Run anyway. The source code is on GitHub if you\'d like to read it first.' },
   { q: 'Is there a Mac version?', a: 'Not yet. VoiceLite is for Windows.' },
   { q: 'Can I get a refund?', a: `Yes. Email ${SUPPORT_EMAIL} within 30 days of buying and you'll get your money back.` },
@@ -115,7 +115,7 @@ export default function HomePage() {
             <ul>
               <li>Everything in Free</li>
               <li>Your own dictionary<span>Names and unusual words, written your way.</span></li>
-              <li>Translate to English<span>Speak Spanish, French or German for up to 20 seconds and get English text.</span></li>
+              <li>Translate to English<span>Speak Spanish, French or German and get English text.</span></li>
             </ul>
             <BuyButton />
           </div>
