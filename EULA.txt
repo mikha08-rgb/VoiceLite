@@ -50,7 +50,7 @@ a) FREE TIER:
    - All core features (hotkeys, text injection, settings, transcription history)
 
 b) PRO TIER:
-   - Price: $20 USD (one-time payment, permanent access, no subscription)
+   - Price: $20 USD (one-time payment, permanent access)
    - Custom dictionary, and translation of Spanish, French and German speech to English text (optional ~154MB download, for short dictations of about 20 seconds)
    - Device limit: 3 simultaneous activations per license
    - Priority support
@@ -110,7 +110,7 @@ To request a refund, contact: basementhustlellc@gmail.com with your license key 
 
 8. TERMINATION
 
-a) BY YOU: You may uninstall the Software at any time. There is no subscription to cancel.
+a) BY YOU: You may uninstall the Software at any time. A $20 Pro license is a one-time purchase, so there is nothing to cancel. If you still have an older recurring plan, email basementhustlellc@gmail.com to cancel it.
 
 b) BY VOICELITE: We may terminate your license if you:
    - Violate this EULA
