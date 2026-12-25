@@ -505,8 +505,16 @@ namespace VoiceLite.Services
 
                 // On the disk before the folder is renamed into place, or a power cut right
                 // after "installed" leaves files of the right length without their contents.
-                using var written = new FileStream(destinationPath, FileMode.Open, FileAccess.Write);
-                written.Flush(flushToDisk: true);
+                try
+                {
+                    using var written = new FileStream(destinationPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                    written.Flush(flushToDisk: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // An antivirus looking at the new file must not cost the whole download.
+                    ErrorLogger.LogWarning($"Could not flush {entryName} to disk: {ex.Message}");
+                }
             }
         }
 

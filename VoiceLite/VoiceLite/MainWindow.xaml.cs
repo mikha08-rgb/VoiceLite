@@ -617,19 +617,19 @@ namespace VoiceLite
         }
 
         /// <summary>What a new user reads in the empty history area.</summary>
-        internal static string DescribeHowToDictate(string hotkeyDisplay, RecordMode mode)
+        internal static string DescribeHowToDictate(string hotkeyDisplay, RecordMode mode, bool autoPaste = true)
             => "Click where you want to type, in any app. " +
                (mode == RecordMode.PushToTalk
                    ? $"Hold {hotkeyDisplay} while you talk, then let go."
                    : $"Press {hotkeyDisplay}, talk, then press it again.") +
-               " Your words appear there.";
+               (autoPaste ? " Your words appear there." : " Then press Ctrl+V to put your words there.");
 
         private void ShowHowToDictate()
         {
             if (EmptyHistoryText != null)
             {
                 // No-break spaces: "Ctrl + Alt + Space" must not be split over two lines.
-                EmptyHistoryText.Text = DescribeHowToDictate(GetHotkeyDisplayString().Replace(' ', '\u00A0'), settings.Mode);
+                EmptyHistoryText.Text = DescribeHowToDictate(GetHotkeyDisplayString().Replace(' ', '\u00A0'), settings.Mode, settings.AutoPaste);
             }
         }
 
