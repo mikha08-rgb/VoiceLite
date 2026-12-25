@@ -9,7 +9,7 @@ import {
   revokeLicense,
 } from '@/lib/licensing';
 import { prisma } from '@/lib/prisma';
-import { logger } from '@/lib/logger';
+import { describeError, logger } from '@/lib/logger';
 import { normalizeEmail } from '@/lib/email-address';
 
 // MED-5 FIX: Rate limit email sending (1 per 15 minutes per license).
@@ -320,7 +320,7 @@ async function handleCheckoutCompleted(
       } else {
         logger.error('Failed to send license email', emailResult.error, { email });
         await recordLicenseEvent(license.id, 'email_failed', {
-          error: emailResult.error instanceof Error ? emailResult.error.message : String(emailResult.error),
+          error: describeError(emailResult.error),
           email: email,
         });
         return retry('License email sending failed');
@@ -400,7 +400,7 @@ async function handleCheckoutCompleted(
       } else {
         logger.error('Failed to send license email', emailResult.error, { email: recipient });
         await recordLicenseEvent(license.id, 'email_failed', {
-          error: emailResult.error instanceof Error ? emailResult.error.message : String(emailResult.error),
+          error: describeError(emailResult.error),
           email: recipient,
         });
         return retry('License email sending failed');

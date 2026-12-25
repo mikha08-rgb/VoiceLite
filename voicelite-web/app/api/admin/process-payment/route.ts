@@ -4,7 +4,7 @@ import { LicenseType } from '@prisma/client';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { upsertLicenseFromStripe, recordLicenseEvent } from '@/lib/licensing';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
-import { logger } from '@/lib/logger';
+import { describeError, logger } from '@/lib/logger';
 import { normalizeEmail } from '@/lib/email-address';
 
 export const dynamic = 'force-dynamic';
@@ -92,7 +92,7 @@ export async function POST(request: NextRequest) {
         licenseId: license.id,
       });
       await recordLicenseEvent(license.id, 'email_failed', {
-        error: emailResult.error instanceof Error ? emailResult.error.message : String(emailResult.error),
+        error: describeError(emailResult.error),
         email: email,
         manual: true,
       });
