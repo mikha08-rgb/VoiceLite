@@ -23,39 +23,36 @@ namespace VoiceLite.Services
         // 1. Regex instances are immutable after construction
         // 2. Instance methods (Replace, Match, etc.) don't modify internal state
         // 3. The Compiled flag only affects performance, not thread safety
-        private static readonly Regex ConjunctionCommaRegex = new Regex(
-            @"(\w+\s+\w+)\s+(and|but|or)\s+",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
         private static readonly Regex NonWordCharRegex = new Regex(
             @"[^\w]",
             RegexOptions.Compiled);
 
-        // Words that should always be capitalized (common proper nouns in tech context)
+        // Names that get a capital first letter wherever they appear. This runs on every language
+        // the model speaks, so a word belongs here only if it is never an ordinary word in any of
+        // them. The model writes its own capitals; a missing entry leaves its text as it was.
+        // Deliberately NOT here: "i" ("and" in Polish, Czech, Croatian...), apple, windows, amazon,
+        // java, react, vue, angular, python, docker, android, twitter (everyday words somewhere),
+        // ios and macos (this rule turned the model's "iOS" into "Ios").
         private static readonly HashSet<string> AlwaysCapitalized = new(StringComparer.OrdinalIgnoreCase)
         {
-            "i", "github", "google", "microsoft", "apple", "amazon", "facebook", "twitter",
-            "python", "javascript", "java", "react", "vue", "angular", "docker", "kubernetes",
-            "windows", "linux", "macos", "android", "ios"
+            "github", "google", "microsoft", "facebook", "javascript", "kubernetes", "linux"
         };
 
         // Canonical casing for terms users frequently dictate. Applied AFTER FixCapitalization
         // to override the default "first letter only" cap with the right brand-style casing.
         // Necessary because Parakeet's transducer architecture has no equivalent of Whisper's
         // initial-prompt vocab biasing — terms like "GitHub" land as "github" without this.
+        // Same rule as above: no ordinary words ("react", "python", and "api", Italian for "bees").
         private static readonly Dictionary<string, string> DevTermDictionary = new(StringComparer.OrdinalIgnoreCase)
         {
             { "github", "GitHub" },
             { "javascript", "JavaScript" },
             { "typescript", "TypeScript" },
-            { "python", "Python" },
             { "voicelite", "VoiceLite" },
             { ".net", ".NET" },
             { "node.js", "Node.js" },
-            { "api", "API" },
             { "json", "JSON" },
             { "sql", "SQL" },
-            { "react", "React" },
             { "c sharp", "C#" },
         };
 
@@ -177,7 +174,9 @@ namespace VoiceLite.Services
         /// Ensures the text ends with terminal punctuation.
         /// Parakeet emits its own punctuation — if the model already ended the utterance
         /// with . ! ? : or ; we leave it untouched. We only append a period when there is
-        /// none. (The old behavior stripped the model's punctuation and re-guessed
+        /// none, and never add commas: a Whisper-era rule put one before every "and", "but" and "or",
+        /// which broke Custom Dictionary and Text Shortcut phrases ("terms, and conditions") and
+        /// fired on French "but" and "or". (The old behavior stripped the model's punctuation and re-guessed
         /// question marks from the first word, turning "Has he arrived?" into
         /// "has he arrived." — deliberately removed.)
         /// </summary>
@@ -196,24 +195,6 @@ namespace VoiceLite.Services
                 text += ".";
             }
 
-            // Add commas for better readability (simple heuristics)
-            text = AddCommas(text);
-
-            return text;
-        }
-
-        /// <summary>
-        /// Adds commas to improve readability (simple conjunction/pause detection).
-        /// </summary>
-        private static string AddCommas(string text)
-        {
-            // Add commas before coordinating conjunctions in longer sentences
-            if (text.Length > 30) // Only for longer sentences
-            {
-                // Pattern: " and " preceded by at least 2 words - uses pre-compiled regex
-                text = ConjunctionCommaRegex.Replace(text, "$1, $2 ");
-            }
-
             return text;
         }
 
@@ -221,7 +202,7 @@ namespace VoiceLite.Services
         /// Fixes capitalization: uppercases sentence-initial letters and the allowlisted
         /// terms, and otherwise leaves every word EXACTLY as the model produced it.
         /// Parakeet emits capitalization — the old behavior force-lowercased everything
-        /// not in the ~20-word allowlist, destroying names, acronyms ("MRI"), and brands.
+        /// not in the allowlist, destroying names, acronyms ("MRI"), and brands.
         /// Deliberately removed: NEVER lowercase.
         /// </summary>
         private static string FixCapitalization(string text)
@@ -250,7 +231,7 @@ namespace VoiceLite.Services
                 }
                 else if (AlwaysCapitalized.Contains(cleanWord))
                 {
-                    // Capitalize specific words (I, proper nouns, tech terms)
+                    // Capitalize the allowlisted names
                     result.Add(CapitalizeWord(word, cleanWord));
                 }
                 else
@@ -289,12 +270,6 @@ namespace VoiceLite.Services
         /// </summary>
         private static string CapitalizeWord(string word, string cleanWord)
         {
-            // Special case for "I"
-            if (cleanWord.Equals("i", StringComparison.OrdinalIgnoreCase))
-            {
-                return word.Replace(cleanWord, "I", StringComparison.OrdinalIgnoreCase);
-            }
-
             // For tech terms and proper nouns, use proper casing
             foreach (var term in AlwaysCapitalized)
             {

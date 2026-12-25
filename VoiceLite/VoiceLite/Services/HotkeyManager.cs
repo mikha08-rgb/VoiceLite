@@ -26,6 +26,7 @@ namespace VoiceLite.Services
         private const uint MOD_CONTROL = 0x0002;
         private const uint MOD_SHIFT = 0x0004;
         private const uint MOD_WIN = 0x0008;
+        private const uint MOD_NOREPEAT = 0x4000; // a held key sends one WM_HOTKEY, not a stream of them
 
         private IntPtr windowHandle;
         private HwndSource? source;
@@ -42,6 +43,9 @@ namespace VoiceLite.Services
 
         // Test seam: tests must not press real keys.
         internal Func<int, bool> IsKeyPressed { get; set; } = vKey => (GetAsyncKeyState(vKey) & 0x8000) != 0;
+
+        // Test seam: tests must not take a real system-wide hotkey.
+        internal Func<IntPtr, int, uint, uint, bool> RegisterNative { get; set; } = RegisterHotKey;
 
         private readonly object stateLock = new();
         private readonly Dispatcher dispatcher;
@@ -125,7 +129,8 @@ namespace VoiceLite.Services
 
                 source.AddHook(HwndHook);
 
-                if (!RegisterHotKey(windowHandle, HOTKEY_ID, win32Modifiers, currentVirtualKey))
+                // Release detection polls the key (StartReleaseMonitoring), it does not need the repeats.
+                if (!RegisterNative(windowHandle, HOTKEY_ID, win32Modifiers | MOD_NOREPEAT, currentVirtualKey))
                 {
                     source.RemoveHook(HwndHook);
                     source = null;
@@ -530,7 +535,7 @@ namespace VoiceLite.Services
                 {
                     while (!cts.IsCancellationRequested)
                     {
-                        bool keyPressed = (GetAsyncKeyState(vKey) & 0x8000) != 0;
+                        bool keyPressed = IsKeyPressed(vKey);
                         bool raiseRelease = false;
 
                         lock (stateLock)

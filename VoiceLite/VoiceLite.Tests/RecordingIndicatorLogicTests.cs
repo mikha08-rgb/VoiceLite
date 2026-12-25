@@ -40,6 +40,7 @@ namespace VoiceLite.Tests
         // or RecordingStopped + RecordingFailed (-> Hidden); it must not undo either.
         [InlineData(DictationEventKind.Busy)]
         [InlineData(DictationEventKind.AutoStopped)]
+        [InlineData(DictationEventKind.MicrophoneLost)] // same order as AutoStopped
         public void NextState_InformationalNotices_KeepTheCurrentState(DictationEventKind kind)
         {
             foreach (var current in Enum.GetValues<State>())
@@ -59,6 +60,7 @@ namespace VoiceLite.Tests
                 DictationEventKind.TranscriptionCompleted, DictationEventKind.NoSpeech,
                 DictationEventKind.TranscriptionFailed, DictationEventKind.AutoStopped,
                 DictationEventKind.StuckRecovered, DictationEventKind.Fault,
+                DictationEventKind.MicrophoneLost,
             };
             Enum.GetValues<DictationEventKind>().Should().BeEquivalentTo(known);
         }

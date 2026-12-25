@@ -76,6 +76,67 @@ namespace VoiceLite.Tests.Services
             released.Should().Be(1);
         }
 
+        [Fact]
+        public void RegularHotkey_AsksWindowsForNoRepeats_AndStillSeesTheRelease()
+        {
+            // Without MOD_NOREPEAT a held key keeps sending WM_HOTKEY. The registration goes to a fake
+            // (no system-wide hotkey is taken) and one WM_HOTKEY is delivered to a message-only window.
+            const uint MOD_NOREPEAT = 0x4000, MOD_CONTROL = 0x0002, MOD_ALT = 0x0001;
+            const int WM_HOTKEY = 0x0312, HOTKEY_ID = 9000;
+            uint flags = 0;
+            int pressed = 0, releasedWhileHeld = -1, released = 0, polls = 0;
+            bool keyDown = true;
+            Exception? failure = null;
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    void PumpUntil(Func<bool> done)
+                    {
+                        long giveUp = Environment.TickCount64 + 20_000;
+                        while (!done() && Environment.TickCount64 < giveUp)
+                        {
+                            System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(
+                                () => { }, System.Windows.Threading.DispatcherPriority.Background);
+                            Thread.Sleep(5);
+                        }
+                    }
+
+                    using var window = new System.Windows.Interop.HwndSource(
+                        new System.Windows.Interop.HwndSourceParameters("hotkey test") { ParentWindow = new IntPtr(-3) }); // HWND_MESSAGE
+                    using var manager = new HotkeyManager
+                    {
+                        RegisterNative = (_, _, modifiers, _) => { flags = modifiers; return true; },
+                        IsKeyPressed = _ => { Interlocked.Increment(ref polls); return Volatile.Read(ref keyDown); }
+                    };
+                    manager.HotkeyPressed += (_, _) => pressed++;
+                    manager.HotkeyReleased += (_, _) => released++;
+                    manager.RegisterHotkey(window.Handle, Key.Space, ModifierKeys.Control | ModifierKeys.Alt);
+
+                    SendMessage(window.Handle, WM_HOTKEY, new IntPtr(HOTKEY_ID), IntPtr.Zero); // once, no repeats
+                    PumpUntil(() => Volatile.Read(ref polls) >= 10);
+                    releasedWhileHeld = released;
+
+                    Volatile.Write(ref keyDown, false);
+                    PumpUntil(() => released > 0);
+                }
+                catch (Exception ex) { failure = ex; }
+                finally { System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+
+            failure.Should().BeNull();
+            flags.Should().Be(MOD_NOREPEAT | MOD_CONTROL | MOD_ALT);
+            pressed.Should().Be(1);
+            releasedWhileHeld.Should().Be(0, "a single WM_HOTKEY must hold push-to-talk for as long as the key is down");
+            released.Should().Be(1);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
         #region Constructor & Default Values Tests
 
         [Fact]
