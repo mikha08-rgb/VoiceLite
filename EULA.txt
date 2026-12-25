@@ -95,7 +95,7 @@ For full privacy details, see our Privacy Policy at: https://voicelite.app/priva
 - ONGOING USE (Pro Tier): Internet required only for:
   * Initial license activation (one-time per device)
   * Downloading the optional translation model (one time, ~154MB)
-- UPDATE CHECKS: The Software checks GitHub for updates once a day. You can turn this off in settings.
+- UPDATE CHECKS: The Software checks GitHub for updates when it starts and every 24 hours while it runs. You can turn this off in settings.
 
 Once activated, Pro tier operates offline. There is no periodic re-validation.
 
@@ -156,32 +156,37 @@ Some jurisdictions do not allow limitation of liability, so this may not apply t
 VoiceLite includes the following third-party components:
 
 a) NVIDIA Parakeet TDT 0.6B v3 (CC-BY-4.0): Speech recognition model.
-   Copyright (c) NVIDIA Corporation. Used unmodified under the terms of the
-   Creative Commons Attribution 4.0 International License. Full license
-   text is provided in the LICENSES\ directory of the installation
-   (LICENSES\CC-BY-4.0.txt) and at https://creativecommons.org/licenses/by/4.0/.
-b) Sherpa-ONNX (Apache License 2.0): Speech recognition runtime — k2-fsa
+   Copyright (c) NVIDIA Corporation. Used under the terms of the Creative
+   Commons Attribution 4.0 International License, as an int8 ONNX conversion
+   made by the sherpa-onnx project. VoiceLite does not change those files.
+   Full license text is provided in the LICENSES\ directory of the
+   installation (LICENSES\CC-BY-4.0.txt) and at
+   https://creativecommons.org/licenses/by/4.0/.
+b) NVIDIA Canary 180M Flash (CC-BY-4.0): Optional speech translation model,
+   downloaded only if you ask for it. Created by NVIDIA Corporation. Used
+   under the same license, also as an int8 ONNX conversion made by the
+   sherpa-onnx project. VoiceLite does not change those files.
+c) Sherpa-ONNX (Apache License 2.0): Speech recognition runtime — k2-fsa
    project. https://github.com/k2-fsa/sherpa-onnx
-c) ONNX Runtime (MIT License): Cross-platform inference engine for ONNX models.
-d) Silero VAD (MIT License): Voice activity detection model.
-e) NAudio (MIT License): Audio recording and processing library.
-f) SharpCompress (MIT License): Archive extraction (tar.bz2) for the
+d) ONNX Runtime (MIT License): Cross-platform inference engine for ONNX models.
+e) Silero VAD (MIT License): Voice activity detection model.
+f) NAudio (MIT License): Audio recording and processing library.
+g) SharpCompress (MIT License): Archive extraction (tar.bz2) for the
    first-launch model download.
-g) Polly (BSD-3-Clause License): Retry policies for network operations.
-h) Hardcodet.NotifyIcon.Wpf (CPOL License): System tray integration.
-i) System.Text.Json (MIT License): JSON serialization.
-j) System.Management (MIT License): System information retrieval.
+h) Polly (BSD-3-Clause License): Retry policies for network operations.
+i) Hardcodet.NotifyIcon.Wpf (MIT License): System tray integration.
+j) System.Text.Json (MIT License): JSON serialization.
+k) System.Management (MIT License): System information retrieval.
+l) .NET 8 Runtime (MIT License): Application runtime.
 
-Full license texts for these components are available in the Software's
-installation directory (LICENSES\ folder) or at:
-https://github.com/mikha08-rgb/VoiceLite
+License texts are in the Software's installation directory (LICENSES\ folder).
 
 12. DATA RETENTION
 
 VoiceLite retains different types of data for varying periods:
 
 a) VOICE RECORDINGS: Deleted immediately after transcription (never stored beyond processing)
-b) TRANSCRIPTION HISTORY: Stored locally on your device only (items older than 7 days are removed when VoiceLite starts, and you can delete them at any time)
+b) TRANSCRIPTION HISTORY: Stored locally on your device only (up to 250 items; items older than 7 days are removed when VoiceLite starts, and you can delete them at any time)
 c) LICENSE DATA: Retained for 7 years after account closure (tax/legal compliance)
 d) ANALYTICS DATA: None collected by the desktop application
 e) ERROR LOGS: Stored locally indefinitely until you delete %LOCALAPPDATA%\VoiceLite\logs\

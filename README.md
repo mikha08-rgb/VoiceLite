@@ -1,26 +1,26 @@
 # VoiceLite
 
-Windows speech-to-text app. Hold a key, speak, release — text appears wherever your cursor is. 100% offline, powered by [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) running NVIDIA speech models.
+Windows speech-to-text app. Press a hotkey, speak, press it again, and the text appears wherever your cursor is. Speech recognition runs on your own PC, powered by [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) running NVIDIA speech models.
 
 [![Download](https://img.shields.io/github/v/release/mikha08-rgb/VoiceLite)](https://github.com/mikha08-rgb/VoiceLite/releases/latest)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 ## Install
 
-**Requirements:** Windows 10/11 (64-bit), 4GB RAM
+**Requirements:** Windows 10/11 (64-bit), 8 GB RAM
 
 1. Download [VoiceLite installer](https://github.com/mikha08-rgb/VoiceLite/releases/latest)
 2. Run installer, launch from Start Menu
 
-Everything is bundled — .NET 8 runtime and VC++ Redistributable install automatically.
+The installer includes the .NET 8 runtime and the Microsoft VC++ Redistributable. If the VC++ part does not get installed (for example, because you don't have administrator rights), VoiceLite tells you when it starts and opens Microsoft's download page.
 
 ## Usage
 
-**Default hotkey:** `Shift+Z`
+**Default hotkey:** `Ctrl+Alt+Space`
 
-Hold hotkey → speak → release → text appears in active window.
+Press the hotkey → speak → press it again → text appears in the active window. If you would rather hold the key while you talk, choose push-to-talk in Settings.
 
-Change hotkey in Settings (right-click tray icon).
+To change the hotkey, open the VoiceLite window and click **Settings** (or press `Ctrl+,`). If the window is hidden, double-click the tray icon.
 
 ## Speech Engine
 
@@ -35,11 +35,10 @@ Settings also includes an opt-in **Translate to English** mode (Pro). It uses NV
 - Works in any Windows application
 - Silero VAD preprocessing (trims silence before transcription)
 - Customizable hotkeys
-- Low resource usage when idle
 
 ## FAQ
 
-**Offline?** Yes, 100%. Voice never leaves your PC.
+**Offline?** Dictation is. Your voice is processed on your PC and is never uploaded. VoiceLite goes online to download the speech model on first launch (and the translation model if you ask for it), to check GitHub for updates when it starts and every 24 hours (you can turn this off), and to activate a Pro license once per PC.
 
 **Languages?** Parakeet automatically recognizes 25 European languages. The optional Translate to English mode (Pro) currently accepts Spanish, French, or German speech.
 
@@ -53,7 +52,7 @@ Settings also includes an opt-in **Translate to English** mode (Pro). It uses NV
 |---------|-----|
 | Windows Defender warning | Click "More info" → "Run anyway" |
 | Hotkey doesn't work | Change in Settings — another app may use it |
-| Low accuracy | Reduce background noise; speak more clearly. Parakeet v3 is a single multilingual model — accuracy is already at SOTA for CPU-only inference. |
+| Low accuracy | Reduce background noise; speak more clearly. |
 
 ## Building from Source
 
@@ -83,7 +82,7 @@ dotnet publish VoiceLite/VoiceLite/VoiceLite.csproj -c Release -r win-x64 --self
 
 ## Credits & Attribution
 
-VoiceLite uses NVIDIA's **Parakeet TDT 0.6B v3** and optional **Canary 180M Flash** models under the [Creative Commons Attribution 4.0 International (CC-BY-4.0)](https://creativecommons.org/licenses/by/4.0/) license. The full license text and usage notices are included in the `LICENSES/` directory of the installation.
+VoiceLite uses NVIDIA's **Parakeet TDT 0.6B v3** and optional **Canary 180M Flash** models under the [Creative Commons Attribution 4.0 International (CC-BY-4.0)](https://creativecommons.org/licenses/by/4.0/) license. VoiceLite uses int8 ONNX conversions of both models made by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project and does not change those files. The full license text and usage notices are included in the `LICENSES/` directory of the installation.
 
 ## Contributing
 
