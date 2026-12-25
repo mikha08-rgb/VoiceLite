@@ -70,14 +70,18 @@ export async function POST(request: NextRequest) {
     // In-memory fallback on serverless is unreliable (persists across warm starts, inconsistent across instances)
     // When Upstash isn't configured, rely on database-level protection (3-device activation limit)
     if (isUpstashConfigured) {
-      const ipRateLimit = await checkRateLimit(ip, licenseValidationIpRateLimit, fallbackLicenseValidationIpLimit);
-      const keyRateLimit = await checkRateLimit(licenseKey, licenseValidationKeyRateLimit, fallbackLicenseValidationKeyLimit);
-      const globalRateLimit = await checkRateLimit('global', licenseValidationGlobalRateLimit, fallbackLicenseValidationGlobalLimit);
+      // Every check uses up a request, so stop at the first blocked one: a blocked IP
+      // must not spend the global limit that all customers share.
+      let reason: string | null = null;
+      if (!(await checkRateLimit(ip, licenseValidationIpRateLimit, fallbackLicenseValidationIpLimit)).allowed) {
+        reason = 'IP limit exceeded';
+      } else if (!(await checkRateLimit(licenseKey, licenseValidationKeyRateLimit, fallbackLicenseValidationKeyLimit)).allowed) {
+        reason = 'License key limit exceeded';
+      } else if (!(await checkRateLimit('global', licenseValidationGlobalRateLimit, fallbackLicenseValidationGlobalLimit)).allowed) {
+        reason = 'Global rate limit exceeded';
+      }
 
-      if (!ipRateLimit.allowed || !keyRateLimit.allowed || !globalRateLimit.allowed) {
-        const reason = !ipRateLimit.allowed ? 'IP limit exceeded' :
-                       !keyRateLimit.allowed ? 'License key limit exceeded' :
-                       'Global rate limit exceeded';
+      if (reason) {
         logger.warn('Rate limit exceeded', { reason, ip });
 
         return NextResponse.json(

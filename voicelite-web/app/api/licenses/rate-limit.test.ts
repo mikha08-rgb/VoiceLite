@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+
+type Handler = (request: NextRequest) => Promise<Response>;
+const handlers: Record<string, Handler> = {};
+let limits: typeof import('@/lib/ratelimit');
+
+test.before(async () => {
+  // The routes only rate limit when Upstash is configured, which is read on import.
+  // Every limiter is replaced below, so nothing contacts this address.
+  process.env.UPSTASH_REDIS_REST_URL = 'https://upstash.invalid';
+  process.env.UPSTASH_REDIS_REST_TOKEN = 'test';
+  limits = await import('@/lib/ratelimit');
+  handlers.validate = (await import('./validate/route')).POST;
+  handlers.deactivate = (await import('./deactivate/route')).POST;
+});
+
+for (const route of ['validate', 'deactivate']) {
+  for (const [blocked, expected, status] of [
+    ['ip', ['ip:10.0.0.1'], 429],
+    ['key', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC'], 429],
+    ['global', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC', 'global:global'], 429],
+    ['nothing', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC', 'global:global'], 200],
+  ] as const) {
+    test(`${route} with ${blocked} blocked uses up only ${expected.length} limit(s)`, async () => {
+      const used: string[] = [];
+      for (const [name, limiter] of [
+        ['ip', limits.licenseValidationIpRateLimit],
+        ['key', limits.licenseValidationKeyRateLimit],
+        ['global', limits.licenseValidationGlobalRateLimit],
+      ] as const) {
+        (limiter as any).limit = async (identifier: string) => {
+          used.push(`${name}:${identifier}`);
+          return { success: name !== blocked, limit: 1, remaining: 0, reset: Date.now() };
+        };
+      }
+      let lookups = 0;
+      (prisma as any).license.findUnique = async () => { lookups++; return null; };
+
+      const response = await handlers[route](new NextRequest(`http://localhost/api/licenses/${route}`, {
+        method: 'POST',
+        body: JSON.stringify({ licenseKey: 'VL-AAAAAA-BBBBBB-CCCCCC', machineId: 'machine-0001' }),
+        headers: { 'x-real-ip': '10.0.0.1' },
+      }));
+
+      assert.equal(response.status, status);
+      assert.deepEqual(used, expected);
+      assert.equal(lookups, status === 200 ? 1 : 0);
+    });
+  }
+}

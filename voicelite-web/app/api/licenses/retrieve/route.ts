@@ -7,9 +7,11 @@ import { checkRateLimit, emailResendRateLimit, fallbackEmailResendLimit } from '
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { recordLicenseEvent } from '@/lib/licensing';
 import { logger } from '@/lib/logger';
+import { normalizeEmail } from '@/lib/email-address';
 
 const bodySchema = z.object({
-  email: z.string().email('Invalid email address'),
+  // Must accept every address the webhook can store, or that buyer can't recover a key.
+  email: z.string().transform(normalizeEmail).pipe(z.string()),
 });
 
 /**
@@ -23,7 +25,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const { email } = bodySchema.parse(body);
-    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedEmail = email.toLowerCase();
 
     // Rate limit by IP (3 requests/hour). Passing the fallback limiter makes a
     // Redis outage degrade to in-memory limiting instead of failing closed
@@ -37,9 +39,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Find most recent license for this email
+    // Find the most recent license that still works (same rule as validate/route.ts).
+    // A canceled or expired key is not sent: it would only fail to activate.
     const license = await prisma.license.findFirst({
-      where: { email: normalizedEmail },
+      where: {
+        email: normalizedEmail,
+        status: 'ACTIVE',
+        OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }],
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -57,8 +64,8 @@ export async function POST(request: NextRequest) {
     const successMessage = 'If a license exists for this email, you will receive it shortly. Please check your spam folder.';
 
     if (!license) {
-      logger.info('License retrieval found no matching license', { requestId });
-      // Don't reveal that no license exists
+      logger.info('License retrieval found no usable license', { requestId });
+      // Don't reveal that no usable license exists
       return NextResponse.json({ success: true, message: successMessage });
     }
 
