@@ -1,5 +1,6 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { describeError } from '@/lib/logger';
 
 /**
  * Rate limiting configuration for VoiceLite API endpoints.
@@ -143,7 +144,9 @@ export async function checkRateLimit(
     };
   } catch (error) {
     // CRITICAL-3 FIX: If Redis fails, use fallback limiter instead of allowing through
-    console.error('Rate limiting failed (Redis unreachable), using fallback:', error);
+    // Upstash's errors end in ", command was: [...]", which holds the identifier: a license key
+    // or an IP address.
+    console.error('Rate limiting failed (Redis unreachable), using fallback:', describeError(error).split(', command was:')[0]);
 
     if (fallbackLimiter) {
       const allowed = await fallbackLimiter.check(identifier);

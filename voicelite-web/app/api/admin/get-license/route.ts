@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
+import { describeError } from '@/lib/logger';
 import { normalizeEmail } from '@/lib/email-address';
 import { usableLicensesOf } from '@/lib/licensing';
 
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
       emailMessageId: emailResult?.messageId,
     });
   } catch (error) {
-    console.error('Error getting license:', error);
+    console.error('Error getting license:', describeError(error));
     // Mirror process-payment's sanitization: never leak raw error internals
     // (Prisma constraint details etc.) outside development.
     const sanitizedError = process.env.NODE_ENV === 'development'

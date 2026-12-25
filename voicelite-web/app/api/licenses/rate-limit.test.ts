@@ -75,3 +75,18 @@ for (const route of ['validate', 'deactivate']) {
     assert.equal((await send('10.2.0.1', 'VL-AAAAAA-BBBBBB-CCCCCC')).status, 200);
   });
 }
+
+test('a failing Redis does not put the license key in the log', async (t) => {
+  const { checkRateLimit } = await import('@/lib/ratelimit');
+  const logged = t.mock.method(console, 'error', () => {});
+  const key = 'VL-ABCDEF-GHJKLM-NPQRST';
+  const broken = {
+    limit: async () => {
+      throw new Error(`max requests limit exceeded, command was: ["evalsha","${key}","203.0.113.7"]`);
+    },
+  };
+  await checkRateLimit(key, broken as never);
+  const text = JSON.stringify(logged.mock.calls.map((call) => call.arguments));
+  assert.match(text, /max requests limit exceeded/);
+  assert.doesNotMatch(text, /VL-|203\.0\.113/);
+});
