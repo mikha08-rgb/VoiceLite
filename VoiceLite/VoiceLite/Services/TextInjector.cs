@@ -17,7 +17,7 @@ namespace VoiceLite.Services
         private const int CLIPBOARD_READY_DELAY_MS = 20;       // Wait for clipboard to be ready across applications
         public const int CLIPBOARD_AUTO_CLEAR_DELAY_MS = 2000; // Delay before auto-clearing transcription from clipboard (auto-paste flow)
         public const int CLIPBOARD_MANUAL_PASTE_HOLD_MS = 30000; // Longer hold for manual-paste flow — clinician needs time to click into target field
-        private const int KEYS_UP_WAIT_MS = 2000;                // How long a finished dictation waits for held keys before it is only copied
+        private const int KEYS_UP_WAIT_MS = 10000;               // How long a finished dictation waits for held keys before it is only copied
         private const int KEY_MODIFIER_DELAY_MS = 5;            // Delay for modifier keys (Ctrl)
         private const int KEY_RELEASE_DELAY_MS = 2;             // Delay after releasing keys
 
@@ -78,12 +78,19 @@ namespace VoiceLite.Services
         /// </summary>
         public async Task<bool> TryInjectTextAsync(string text, IntPtr targetWindow, int hotkeyVirtualKey)
         {
-            if (!await WaitUntilAsync(() => !AnyKeyHeld(hotkeyVirtualKey), KEYS_UP_WAIT_MS))
+            // Two tries: someone typing can press Shift between the wait and our keystroke. A refused
+            // try has sent no key, and the target window is checked again.
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                ErrorLogger.LogWarning("TryInjectText: a modifier or the hotkey is still held down - not pasting");
-                return false;
+                if (!await WaitUntilAsync(() => !AnyKeyHeld(hotkeyVirtualKey), KEYS_UP_WAIT_MS))
+                {
+                    ErrorLogger.LogWarning("TryInjectText: a modifier or the hotkey is still held down - not pasting");
+                    return false;
+                }
+                if (_disposed) return false;
+                if (TryInjectText(text, targetWindow, hotkeyVirtualKey)) return true;
             }
-            return !_disposed && TryInjectText(text, targetWindow, hotkeyVirtualKey);
+            return false;
         }
 
         internal static async Task<bool> WaitUntilAsync(Func<bool> condition, int timeoutMs)
