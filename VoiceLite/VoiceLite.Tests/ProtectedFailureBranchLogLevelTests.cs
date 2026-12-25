@@ -22,7 +22,8 @@ namespace VoiceLite.Tests
         private static string ReadAppSource(string relativePath) => RepoSourceFile.ReadApp(relativePath.Split('/'));
 
         [Theory]
-        // Capture core: self-declared invariant violation (device lost mid-recording lands here).
+        // Capture core: device lost mid-recording, and a self-declared invariant violation.
+        [InlineData("Services/AudioRecorder.cs", "OnRecordingStopped: microphone '", 1)]
         [InlineData("Services/AudioRecorder.cs", "OnRecordingStopped: Defensive waveIn cleanup - this should not happen", 1)]
         // Native recognizer dispose failure = leaked ~600MB model or a native-side fault.
         [InlineData("Services/TranscriptionService.cs", "OfflineRecognizer disposal failed during switch", 1)]

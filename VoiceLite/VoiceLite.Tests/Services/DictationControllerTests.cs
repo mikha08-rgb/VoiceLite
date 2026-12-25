@@ -33,10 +33,22 @@ namespace VoiceLite.Tests.Services
 
             public event EventHandler<string>? AudioFileReady;
             public event EventHandler<Exception>? RecordingError;
+            public bool DeviceStopped { get; private set; }
+            public event EventHandler? DeviceLost;
+
+            /// <summary>AudioRecorder when the microphone dies: still IsRecording, audio kept for StopRecording.</summary>
+            public void SimulateDeviceLoss()
+            {
+                DeviceStopped = true;
+                RaiseDeviceLost();
+            }
+
+            public void RaiseDeviceLost() => DeviceLost?.Invoke(this, EventArgs.Empty);
 
             public void StartRecording()
             {
                 StartCalls++;
+                DeviceStopped = false;
                 if (FailToStart) throw new InvalidOperationException("no device");
                 IsRecording = true;
             }
@@ -49,6 +61,7 @@ namespace VoiceLite.Tests.Services
                 StopCalls++;
                 if (!IsRecording) return; // same early return as AudioRecorder.StopRecording
                 IsRecording = false;
+                DeviceStopped = false;
                 if (StopProducesNothing) return; // device died mid-recording: writer already gone, nothing raised
                 if (ErrorOnStop != null)
                 {
