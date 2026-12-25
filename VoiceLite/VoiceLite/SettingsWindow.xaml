@@ -381,17 +381,19 @@
                         </TextBlock>
 
                         <TextBlock Text="Startup &amp; window" Style="{StaticResource Label}"/>
-                        <CheckBox Name="CheckForUpdatesCheckBox" Content="Check for updates when VoiceLite starts" IsChecked="True" Margin="0"/>
+                        <CheckBox Name="CheckForUpdatesCheckBox" Content="Check for updates when VoiceLite starts and once a day" IsChecked="True" Margin="0"/>
                         <CheckBox Name="MinimizeToTrayCheckBox" Content="Keep running in the tray when the window is closed" IsChecked="True"/>
                         <CheckBox Name="ShowRecordingIndicatorCheckBox" Content="Show recording indicator while dictating" IsChecked="True"/>
 
                         <TextBlock Text="Third-party notices" Style="{StaticResource Label}"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0">
-                            <Run Text="Uses the NVIDIA Parakeet TDT 0.6B v3 model, © NVIDIA Corporation, unmodified under the "/>
+                            <Run Text="Uses the NVIDIA Parakeet TDT 0.6B v3 model, © NVIDIA Corporation, and for translation the NVIDIA Canary 180M Flash model, also by NVIDIA Corporation. Both are int8 ONNX conversions made by the sherpa-onnx project, used under the "/>
                             <Hyperlink NavigateUri="https://creativecommons.org/licenses/by/4.0/" RequestNavigate="OpenExternalLink">CC-BY-4.0</Hyperlink>
                             <Run Text=" license ("/>
-                            <Hyperlink NavigateUri="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3" RequestNavigate="OpenExternalLink">model card</Hyperlink>
-                            <Run Text="). Other components: Sherpa-ONNX (Apache 2.0), ONNX Runtime (MIT), Silero VAD (MIT), NAudio (MIT), SharpCompress (MIT), Polly (BSD-3-Clause), Hardcodet.NotifyIcon.Wpf (CPOL), System.Text.Json (MIT), System.Management (MIT)."/>
+                            <Hyperlink NavigateUri="https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3" RequestNavigate="OpenExternalLink">Parakeet model card</Hyperlink>
+                            <Run Text=", "/>
+                            <Hyperlink NavigateUri="https://huggingface.co/nvidia/canary-180m-flash" RequestNavigate="OpenExternalLink">Canary model card</Hyperlink>
+                            <Run Text="). Other components: Sherpa-ONNX (Apache 2.0), ONNX Runtime (MIT), Silero VAD (MIT), NAudio (MIT), SharpCompress (MIT), Polly (BSD-3-Clause), Hardcodet.NotifyIcon.Wpf (MIT), System.Text.Json (MIT), System.Management (MIT)."/>
                         </TextBlock>
                         <Button Name="OpenLicensesFolderButton" Content="Open LICENSES folder" Style="{StaticResource FlatButton}"
                                 HorizontalAlignment="Left" Margin="0,10,0,0" Click="OpenLicensesFolderButton_Click"/>

@@ -305,7 +305,7 @@ jobs:
           ### Download
           - **VoiceLite-Setup-${{ steps.version.outputs.VERSION }}.exe**
             - .NET 8 bundled (self-contained, no separate install needed)
-            - VC++ Runtime bundled (25MB, auto-installs silently)
+            - Microsoft VC++ Runtime included (25MB). If Setup cannot install it, VoiceLite tells you when it starts and opens Microsoft's download page
             - Silero VAD model bundled (~2.3MB)
             - **Parakeet v3 speech model downloads on first launch (~488MB)** — needs an internet connection at first run
 
@@ -313,17 +313,17 @@ jobs:
           1. Download the installer
           2. Optional: check the download (see "Verify your download" below)
           3. Right-click installer → Properties → **Unblock** (if shown)
-          4. Run the installer - dependencies auto-install silently
+          4. Run the installer. If Windows asks for permission, click **Yes**
           5. Accept EULA and complete installation
-          6. Launch VoiceLite — first-launch screen downloads the speech model (~488MB)
+          6. Launch VoiceLite and click **Download** on the setup screen to get the speech model (~488MB)
           7. Once download completes, you're ready to dictate
 
           ### System Requirements
           - Windows 10/11 (64-bit)
+          - 8 GB RAM
           - ~2 GB free disk space (installer + first-launch model download)
           - Microphone (built-in or USB)
-          - Internet connection for first launch (for model download); offline after that
-          - **All dependencies bundled** — VC++ Runtime and .NET 8 install automatically
+          - Internet connection for first launch (for model download). After that, dictation works offline. VoiceLite still checks GitHub for updates unless you turn that off in Settings
 
           ### Verify your download (optional)
           The in-app updater does this automatically. For a manual download:
@@ -339,8 +339,8 @@ jobs:
 
           ### Troubleshooting
           - **Antivirus blocking**: Add VoiceLite.exe to antivirus exclusions
-          - **Speech model download fails**: Check your internet connection, then exit VoiceLite from the tray icon and start it again to retry
-          - **VC++ install fails**: Installer auto-installs VC++ Runtime - if it fails, manually download from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe)
+          - **Speech model download fails**: Check your internet connection, then click **Download** again. If that does not help, close the setup window, click **OK**, and start VoiceLite again
+          - **VoiceLite says it could not load its speech engine**: the VC++ Runtime is missing. Install it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe)
           - **An update did not complete**: if you updated from inside VoiceLite 2.5.2 or later, the installer log is `%LOCALAPPDATA%\VoiceLite\logs\update-setup.log`. Otherwise (update started from VoiceLite 2.5.1, or installer run by hand) Setup leaves a `Setup Log <date>.txt` file in your `%TEMP%` folder (or the administrator's `%TEMP%`, if you entered an administrator password) — include the file when you contact support
 
           ---
