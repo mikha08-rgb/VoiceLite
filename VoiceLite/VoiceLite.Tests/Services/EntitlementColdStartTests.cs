@@ -19,8 +19,8 @@ namespace VoiceLite.Tests.Services
     /// These tests replay the FIXED startup order against an isolated state directory
     /// (never the real %LOCALAPPDATA%\VoiceLite) via LicenseService's internal ctor:
     ///   1. new LicenseService(dir)  — legacy plaintext migration + DPAPI load
-    ///   2. load settings.json the way MainWindow.LoadSettings does
-    ///   3. MainWindow.ApplyStartupEntitlementCheck — the exact production check
+    ///   2. SettingsFile.LoadOrDefault, as in MainWindow.LoadSettings
+    ///   3. MainWindow.ApplyStartupEntitlementCheck, or RestoreProAfterFailedLoad when 2 failed
     /// </summary>
     public class EntitlementColdStartTests : IDisposable
     {
@@ -69,23 +69,13 @@ namespace VoiceLite.Tests.Services
             // Step 1: LicenseService first — runs legacy plaintext migration + DPAPI load.
             var service = new LicenseService(_stateDir);
 
-            // Step 2: load settings the way MainWindow.LoadSettings does (deserialize +
-            // ValidateAndRepair, defaults on corruption).
-            Settings settings;
-            try
-            {
-                settings = File.Exists(SettingsPath)
-                    ? SettingsValidator.ValidateAndRepair(
-                        JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsPath)))
-                    : new Settings();
-            }
-            catch (Exception)
-            {
-                settings = new Settings();
-            }
-
-            // Step 3: the exact production entitlement check.
-            bool needsSave = MainWindow.ApplyStartupEntitlementCheck(settings, service);
+            // Steps 2 and 3: the exact production load and entitlement check.
+            var settings = new SettingsFile(SettingsPath).LoadOrDefault(out var loadFailure);
+            bool needsSave = false;
+            if (loadFailure != null)
+                MainWindow.RestoreProAfterFailedLoad(settings, service);
+            else
+                needsSave = MainWindow.ApplyStartupEntitlementCheck(settings, service);
             if (needsSave)
             {
                 WriteSettingsFile(settings); // mirror SaveSettingsInternalAsync persisting the result
@@ -181,9 +171,9 @@ namespace VoiceLite.Tests.Services
             {
                 File.Exists(LicenseDatPath).Should().BeTrue("license.dat must survive settings corruption");
                 service.GetStoredLicenseKey().Should().Be("PRO-KEY-12345", "the DPAPI key must still load");
-                needsSave.Should().BeFalse("defaults hold no entitlement, so nothing needs clearing or saving");
-                settings.IsProLicense.Should().BeFalse(
-                    "defaults are Free until the user's next validation restores the flag - but the key survives");
+                settings.IsProLicense.Should().BeTrue(
+                    "a damaged settings file must not cost a customer Pro while license.dat holds the activated key");
+                File.ReadAllText(SettingsPath + ".bad").Should().Be("{ this is not valid json !!!");
             }
         }
 
@@ -246,6 +236,44 @@ namespace VoiceLite.Tests.Services
                 var (service, settings, _) = ColdStart();
                 using (service) settings.IsProLicense.Should().BeFalse();
             }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DamagedSettings_WithoutAnActivatedKey_DoNotGivePro(bool junkLicenseFile)
+        {
+            if (junkLicenseFile) File.WriteAllText(LicenseDatPath, "not a license");
+            File.WriteAllText(SettingsPath, "{ \"IsProLicense\": true, ");
+
+            var (service, settings, _) = ColdStart();
+            using (service) settings.IsProLicense.Should().BeFalse();
+        }
+
+        [Fact]
+        public void StoredKey_WithReadableFreeSettings_DoesNotTurnProOn()
+        {
+            SeedDpapiLicense("SOME-KEY");
+            WriteSettingsFile(new Settings { IsProLicense = false });
+
+            var (service, settings, _) = ColdStart();
+            using (service) settings.IsProLicense.Should().BeFalse("only a failed load may restore Pro");
+        }
+
+        [Fact]
+        public void LockedSettings_KeepProFromTheLicenseFile_AndAreNotChanged()
+        {
+            SeedDpapiLicense("PRO-KEY-12345");
+            WriteSettingsFile(new Settings { IsProLicense = true });
+            var before = File.ReadAllBytes(SettingsPath);
+
+            using (new FileStream(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var (service, settings, _) = ColdStart();
+                using (service) settings.IsProLicense.Should().BeTrue();
+            }
+
+            File.ReadAllBytes(SettingsPath).Should().Equal(before);
         }
 
         [Fact]
