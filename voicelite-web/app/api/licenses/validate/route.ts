@@ -6,10 +6,8 @@ import {
   checkRateLimit,
   licenseValidationIpRateLimit,
   licenseValidationKeyRateLimit,
-  licenseValidationGlobalRateLimit,
   fallbackLicenseValidationIpLimit,
   fallbackLicenseValidationKeyLimit,
-  fallbackLicenseValidationGlobalLimit,
   isUpstashConfigured
 } from '@/lib/ratelimit';
 import { recordLicenseActivation, recordLicenseEvent } from '@/lib/licensing';
@@ -71,14 +69,13 @@ export async function POST(request: NextRequest) {
     // When Upstash isn't configured, rely on database-level protection (3-device activation limit)
     if (isUpstashConfigured) {
       // Every check uses up a request, so stop at the first blocked one: a blocked IP
-      // must not spend the global limit that all customers share.
+      // must not spend the limit of somebody else's key. There is deliberately no limit
+      // shared by all customers (see lib/ratelimit.ts).
       let reason: string | null = null;
       if (!(await checkRateLimit(ip, licenseValidationIpRateLimit, fallbackLicenseValidationIpLimit)).allowed) {
         reason = 'IP limit exceeded';
       } else if (!(await checkRateLimit(licenseKey, licenseValidationKeyRateLimit, fallbackLicenseValidationKeyLimit)).allowed) {
         reason = 'License key limit exceeded';
-      } else if (!(await checkRateLimit('global', licenseValidationGlobalRateLimit, fallbackLicenseValidationGlobalLimit)).allowed) {
-        reason = 'Global rate limit exceeded';
       }
 
       if (reason) {
