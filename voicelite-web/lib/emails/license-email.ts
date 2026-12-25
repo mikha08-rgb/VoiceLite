@@ -1,6 +1,7 @@
 import { Resend } from 'resend';
 import { randomUUID } from 'node:crypto';
 import { logger } from '@/lib/logger';
+import { CURRENT_VERSION } from '@/lib/version';
 
 // Singleton Resend client - lazy initialized for serverless compatibility
 let resendClient: Resend | null = null;
@@ -83,6 +84,8 @@ export async function sendLicenseEmail({
     return { success: false, error: configError, attempts: 0 };
   }
 
+  const downloadUrl = `https://voicelite.app/api/download?version=${CURRENT_VERSION}`;
+
   const html = `
 <!DOCTYPE html>
 <html>
@@ -112,10 +115,10 @@ export async function sendLicenseEmail({
     <div style="background: white; border-left: 4px solid #2563eb; padding: 20px; margin: 25px 0; border-radius: 4px;">
       <h3 style="margin-top: 0; color: #1f2937; font-size: 18px;">📝 How to Activate:</h3>
       <ol style="color: #4b5563; padding-left: 20px; margin: 10px 0;">
-        <li style="margin: 8px 0;">Open VoiceLite app</li>
+        <li style="margin: 8px 0;">Open VoiceLite. If you don't have it yet, download it below.</li>
         <li style="margin: 8px 0;">Go to <strong>Settings → Account</strong></li>
-        <li style="margin: 8px 0;">Paste your license key</li>
-        <li style="margin: 8px 0;">Click <strong>"Activate"</strong></li>
+        <li style="margin: 8px 0;">Paste your license key and click <strong>Activate</strong></li>
+        <li style="margin: 8px 0;">Your word list is in Settings, under Dictionary. For translation, go to Settings, then Transcription, turn on Translate my speech to English, pick your language, click Install translation model (about 154 MB), then click Save.</li>
       </ol>
     </div>
 
@@ -131,9 +134,9 @@ export async function sendLicenseEmail({
     </div>
 
     <div style="text-align: center; margin: 30px 0;">
-      <a href="https://github.com/mikha08-rgb/VoiceLite/releases/latest"
+      <a href="${downloadUrl}"
          style="display: inline-block; background: #2563eb; color: white; padding: 14px 32px; text-decoration: none; border-radius: 8px; font-weight: 600; font-size: 16px;">
-        Download Latest Version
+        Download VoiceLite for Windows
       </a>
     </div>
 
@@ -168,10 +171,10 @@ VoiceLite Pro - Thank You for Your Purchase!
 Your License Key: ${licenseKey}
 
 How to Activate:
-1. Open VoiceLite app
+1. Open VoiceLite. If you don't have it yet, download it below.
 2. Go to Settings → Account
-3. Paste your license key
-4. Click "Activate"
+3. Paste your license key and click Activate
+4. Your word list is in Settings, under Dictionary. For translation, go to Settings, then Transcription, turn on Translate my speech to English, pick your language, click Install translation model (about 154 MB), then click Save.
 
 What's Included:
 ✓ Custom dictionary: names and unusual words, written your way
@@ -181,8 +184,8 @@ What's Included:
 ✓ Supports continued VoiceLite development
 
 
-Download latest version:
-https://github.com/mikha08-rgb/VoiceLite/releases/latest
+Download VoiceLite for Windows:
+${downloadUrl}
 
 Need help? Just reply to this email.
 

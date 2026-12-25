@@ -52,7 +52,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero h1{font-size:clamp(38px,5vw,60px);line-height:1.04;letter-spacing:-.035em;font-weight:600;margin:0 auto 14px;max-width:15ch;text-wrap:balance}
 .hero .sub{font-size:20px;line-height:1.45;color:var(--soft);max-width:38ch;margin:0 auto 24px;text-wrap:balance}
 .hero .fine{font-size:14.5px;color:var(--soft);margin:12px 0 0}
+.hero .fine{text-wrap:balance}
 .hero .fine span{white-space:nowrap}
+.hero .fine a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.hero .phone{display:none}
+@media (max-width:640px){.hero .phone{display:block;color:var(--ink)}}
 
 /* the showpiece: a desktop, an app, the pill */
 .scene{position:relative;margin:30px auto 0;height:440px;border-radius:24px;overflow:hidden;font-family:var(--os);
@@ -187,7 +191,7 @@ kbd{font:500 14px/1 var(--type);color:var(--ink);background:#fff;border-radius:7
 @media (max-width:760px){.plans{grid-template-columns:1fr}.plan{padding:32px 22px}.plan+.plan{border-left:0;border-top:1px solid #E0DDD5}}
 
 .faq{max-width:760px;margin:40px auto 0;text-align:left}
-.faq details{border-top:1px solid var(--line)}
+.faq details{border-top:1px solid var(--line);scroll-margin-top:88px}
 .faq details:last-child{border-bottom:1px solid var(--line)}
 .faq summary{cursor:pointer;list-style:none;padding:20px 0;font-weight:600;font-size:18px;letter-spacing:-.01em;display:flex;justify-content:space-between;gap:16px}
 .faq summary::-webkit-details-marker{display:none}

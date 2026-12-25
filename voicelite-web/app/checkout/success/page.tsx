@@ -17,6 +17,7 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
           <li><span>Find the email with your key. It usually arrives in a minute or two.</span></li>
           <li><span>Open VoiceLite. If you don&apos;t have it yet, download it below.</span></li>
           <li><span>Go to Settings, then Account, paste your key and click Activate.</span></li>
+          <li><span>Your word list is in Settings, under Dictionary. For translation, go to Settings, then Transcription, turn on Translate my speech to English, pick your language, click Install translation model (about 154 MB), then click Save.</span></li>
         </ol>
         <div className="acts">
           <a className="btn" href={`/api/download?version=${CURRENT_VERSION}`}>Download for Windows</a>

@@ -33,6 +33,7 @@ export function Shell({ nav, children }: { nav?: React.ReactNode; children: Reac
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
           <Link href="/retrieve">Lost your license?</Link>
+          <Link href="/feedback">Feedback</Link>
           <a href="https://github.com/mikha08-rgb/VoiceLite">GitHub</a>
           <a href={`mailto:${SUPPORT_EMAIL}`}>Contact</a>
         </footer>
