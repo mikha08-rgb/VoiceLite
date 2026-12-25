@@ -248,6 +248,21 @@ namespace VoiceLite.Tests.Services
             }
         }
 
+        [Fact]
+        public void SaveLicenseKey_ReplacesTheFile_InsteadOfWritingIntoIt()
+        {
+            SeedDpapiLicense("FIRST-KEY");
+            var before = File.ReadAllBytes(LicenseDatPath);
+            var oldFile = HardLink.Create(LicenseDatPath);
+
+            SeedDpapiLicense("SECOND-KEY", "pro@example.com");
+
+            File.ReadAllBytes(oldFile).Should().Equal(before, "a power cut in the middle must leave the old license whole");
+            File.Exists(LicenseDatPath + ".tmp").Should().BeFalse();
+            using var service = new LicenseService(_stateDir);
+            service.GetStoredLicenseKey().Should().Be("SECOND-KEY");
+        }
+
         // A junk license.dat is readable, it just is not a license: it must not back a hand-edited flag.
         [Fact]
         public void JunkLicenseFile_DoesNotKeepAnEditedProFlag()
