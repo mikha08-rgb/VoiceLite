@@ -57,7 +57,7 @@ export default function TermsOfService() {
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li>Dictation with the same speech recognition as the Pro version</li>
               <li>Unlimited usage</li>
-              <li>100% offline functionality</li>
+              <li>Dictation works offline once the speech model is downloaded</li>
               <li>No credit card required</li>
             </ul>
 
@@ -66,7 +66,7 @@ export default function TermsOfService() {
               <li>Custom dictionary, and translation of Spanish, French and German speech to English text</li>
               <li>Unlimited usage</li>
               <li>Priority email support</li>
-              <li>Offline functionality (license validation requires one-time internet connection)</li>
+              <li>Works offline after a one-time online activation on each PC and, if you use translation, a one-time model download</li>
             </ul>
 
             <h3 className="text-xl font-semibold text-gray-800 mb-3">3.3 Payment</h3>
@@ -131,11 +131,13 @@ export default function TermsOfService() {
               trademarks without prior written permission.
             </p>
             <p className="text-gray-700">
-              VoiceLite v2.0+ uses NVIDIA's Parakeet TDT 0.6B v3 speech recognition model, which is licensed under the{' '}
+              VoiceLite uses two models created by NVIDIA: Parakeet TDT 0.6B v3 for speech recognition and Canary 180M Flash
+              for the optional translation to English. Both are licensed under the{' '}
               <a href="https://creativecommons.org/licenses/by/4.0/" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
                 Creative Commons Attribution 4.0 International (CC-BY-4.0)
               </a>{' '}
-              license. The model is redistributed unmodified, with full attribution shipped in the application's LICENSES folder.
+              license. VoiceLite uses int8 ONNX conversions of these models made by the sherpa-onnx project and does not change
+              those files. Full attribution is in the application's LICENSES folder.
             </p>
           </section>
 

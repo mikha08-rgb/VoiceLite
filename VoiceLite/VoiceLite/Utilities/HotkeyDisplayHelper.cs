@@ -15,6 +15,7 @@ namespace VoiceLite.Utilities
                 AppendModifier(builder, modifiers, ModifierKeys.Alt, "Alt");
                 AppendModifier(builder, modifiers, ModifierKeys.Shift, "Shift");
                 AppendModifier(builder, modifiers, ModifierKeys.Windows, "Win");
+                builder.Append(" + ");
             }
 
             builder.Append(key);

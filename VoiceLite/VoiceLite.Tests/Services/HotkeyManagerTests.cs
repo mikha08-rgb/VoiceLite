@@ -11,6 +11,71 @@ namespace VoiceLite.Tests.Services
     {
         private readonly HotkeyManager hotkeyManager = new();
 
+        [Fact]
+        public void PolledCtrlHotkey_IgnoresOurOwnCtrlV_ButSeesTheUser()
+        {
+            // The Ctrl we send with a paste shows up in GetAsyncKeyState like a real one.
+            int pressed = 0, released = 0, duringPaste = -1;
+            bool ctrlDown = false;
+            var thread = new Thread(() =>
+            {
+                int polls = 0;
+                // Waits for what must happen, not for a fixed time: a busy build machine can leave the
+                // polling task waiting for longer than any short sleep.
+                void PumpUntil(Func<bool> done)
+                {
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    long giveUp = Environment.TickCount64 + 20_000;
+                    var check = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(10) };
+                    check.Tick += (_, _) =>
+                    {
+                        if (!done() && Environment.TickCount64 < giveUp) return;
+                        check.Stop();
+                        frame.Continue = false;
+                    };
+                    check.Start();
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                }
+                void PumpPolls(int count)
+                {
+                    int from = Volatile.Read(ref polls);
+                    PumpUntil(() => Volatile.Read(ref polls) >= from + count);
+                }
+
+                using var manager = new HotkeyManager
+                {
+                    IsKeyPressed = _ => { Interlocked.Increment(ref polls); return Volatile.Read(ref ctrlDown); }
+                };
+                manager.HotkeyPressed += (_, _) => pressed++;
+                manager.HotkeyReleased += (_, _) => released++;
+                manager.RegisterHotkey(IntPtr.Zero, Key.LeftCtrl, ModifierKeys.None);
+                PumpPolls(3);
+
+                TextInjector.MarkSendingKeys(true);
+                Volatile.Write(ref ctrlDown, true);
+                PumpPolls(5);
+                Volatile.Write(ref ctrlDown, false);
+                TextInjector.MarkSendingKeys(false);
+                PumpUntil(() => !TextInjector.IsSendingKeys);
+                PumpPolls(5);
+                duringPaste = pressed + released;
+
+                Volatile.Write(ref ctrlDown, true);
+                PumpUntil(() => pressed > 0);
+                Volatile.Write(ref ctrlDown, false);
+                PumpUntil(() => released > 0);
+                PumpPolls(5); // a second press or release would show up here
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+
+            duringPaste.Should().Be(0, "a paste must not start or stop a recording");
+            pressed.Should().Be(1);
+            released.Should().Be(1);
+        }
+
         #region Constructor & Default Values Tests
 
         [Fact]

@@ -20,6 +20,13 @@ export default function RetrieveLicensePage() {
         body: JSON.stringify({ email }),
       });
 
+      // Checked before the body is read: the host can answer 429 without JSON.
+      if (response.status === 429) {
+        setStatus('error');
+        setMessage('Too many tries. Please wait an hour, then try again.');
+        return;
+      }
+
       const data = await response.json();
 
       if (response.ok) {

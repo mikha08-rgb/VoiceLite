@@ -33,6 +33,18 @@ namespace VoiceLite.Tests.TestUtilities
                 try { Directory.Delete(LogDirectory, recursive: true); } catch { /* best effort */ }
             };
         }
+
+        /// <summary>
+        /// Some tests block pool threads on purpose (thread joins, stopping the hotkey poll). On a
+        /// 4-core build machine the pool starts with 4 threads and adds about one a second, so timing
+        /// tests in other classes then got no thread and failed although nothing was wrong.
+        /// </summary>
+        [ModuleInitializer]
+        internal static void AvoidThreadPoolStarvation()
+        {
+            System.Threading.ThreadPool.GetMinThreads(out int workers, out int io);
+            System.Threading.ThreadPool.SetMinThreads(Math.Max(workers, 64), io);
+        }
 #pragma warning restore CA2255
     }
 }

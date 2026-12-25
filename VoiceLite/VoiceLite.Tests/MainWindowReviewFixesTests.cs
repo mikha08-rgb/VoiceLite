@@ -162,6 +162,103 @@ namespace VoiceLite.Tests
                 .Should().Contain("if (settings.MinimizeToTray)");
         }
 
+        // ------------------------------------------------------------------ v2.5.5 failures and window switches are visible
+
+        private static string NoticeCase(string kind)
+        {
+            var body = MethodBody(Source(), "private void ShowDictationNotice(DictationEvent ev)");
+            var start = body.IndexOf($"case DictationEventKind.{kind}:", StringComparison.Ordinal);
+            Assert.True(start >= 0, $"ShowDictationNotice must handle {kind}");
+            return body[start..body.IndexOf("break;", start, StringComparison.Ordinal)];
+        }
+
+        [Theory]
+        [InlineData("TranscriptionFailed")]
+        [InlineData("StuckRecovered")]
+        public void Wiring_ALostTranscription_ShowsItsMessageOnTheStatusLine_AndNeverReady(string kind)
+        {
+            // TranscriptionText is collapsed in XAML: the status line is all the user sees.
+            var body = NoticeCase(kind);
+
+            Assert.True(Regex.IsMatch(body, @"UpdateStatus\(ev\.Message \?\? ""[^""]+"", Brushes\.Red\)"), "the real message, in red");
+            Assert.False(body.Contains("\"Ready\"") || body.Contains("ResetToReadyLater"), "a lost dictation is not a healthy state");
+        }
+
+        [Fact]
+        public void Wiring_ASwitchedWindow_LeavesTheTextOnTheClipboardAndTellsTheUser()
+        {
+            var source = Source();
+            Assert.True(source.Contains("captureTargetWindow: TextInjector.CaptureTargetWindow"));
+            Assert.True(source.Contains("DeliverTranscription(ev.Text ?? string.Empty, ev.TargetWindow)"));
+
+            var body = MethodBody(source, "private async void PasteTranscription(string text, IntPtr targetWindow, int hotkeyVirtualKey, bool inHistory)");
+            var refused = body.IndexOf("!await textInjector.TryInjectTextAsync(text, targetWindow, hotkeyVirtualKey)", StringComparison.Ordinal);
+            Assert.True(refused >= 0, "dictation must paste through the target and held-key checks");
+            var branch = body[refused..body.IndexOf("catch", refused, StringComparison.Ordinal)];
+            Assert.True(branch.Contains("TextInjector.CopyToClipboardForManualPaste(text);"));
+            Assert.True(branch.Contains("UpdateStatus(") && branch.Contains("ShowBalloonTip("), "the window is usually in the tray");
+            Assert.False(source.Contains("You switched windows"), "the target may just as well be closed or unknown");
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DescribeNotTyped_MentionsHistoryOnlyWhenTheTextIsThere(bool inHistory)
+        {
+            var text = MainWindow.DescribeNotTyped(inHistory);
+
+            text.Should().Contain("press Ctrl+V within 30 seconds");
+            text.Contains("history").Should().Be(inHistory);
+        }
+
+        [Theory]
+        [InlineData("Ready", false)]
+        [InlineData("Took too long, nothing was typed - try a shorter recording", true)]
+        [InlineData("No audio from 'Microphone (HyperX QuadCast S USB Condenser)' - check mic in Settings", true)]
+        public void TitleBar_ALongStatusWraps_AndNeverMeetsTheTitleOrTheUpdateBanner(string status, bool banner)
+        {
+            // The real title bar markup, laid out at the default window width.
+            var xaml = SettingsWindowHotkeyTests.ReadAppSource("MainWindow.xaml")!;
+            var start = xaml.IndexOf("<Grid x:Name=\"TitleBar\"", StringComparison.Ordinal);
+            var end = xaml.IndexOf("</DockPanel>", start, StringComparison.Ordinal);
+            var markup = xaml[start..xaml.IndexOf("</Grid>", end, StringComparison.Ordinal)] + "</Grid>";
+            markup = markup.Replace("MouseLeftButtonUp=\"UpdateBanner_Click\"", "")
+                .Replace("<Grid x:Name", "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" x:Name");
+
+            Exception? failure = null;
+            var thread = new System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var bar = (System.Windows.Controls.Grid)System.Windows.Markup.XamlReader.Parse(markup);
+                    System.Windows.Controls.TextBlock Text(string name) => (System.Windows.Controls.TextBlock)bar.FindName(name);
+                    Text("StatusText").Text = status;
+                    Text("HotkeyDisplay").Text = "Ctrl+Alt+Shift+Space";
+                    Text("UpdateBanner").Text = "Update 2.5.5 ready - click to install";
+                    if (banner) Text("UpdateBanner").Visibility = System.Windows.Visibility.Visible;
+
+                    const double width = 472;
+                    bar.Measure(new System.Windows.Size(width, double.PositiveInfinity));
+                    bar.Arrange(new System.Windows.Rect(0, 0, width, bar.DesiredSize.Height));
+
+                    System.Windows.Rect Bounds(string name) => Text(name)
+                        .TransformToAncestor(bar).TransformBounds(new System.Windows.Rect(Text(name).RenderSize));
+                    var s = Bounds("StatusText");
+                    s.Width.Should().BeGreaterThan(0);
+                    s.Right.Should().BeLessThanOrEqualTo(width + 0.5);
+                    s.Left.Should().BeGreaterThan(Bounds("HotkeyDisplay").Right);
+                    if (banner) s.Bottom.Should().BeLessThanOrEqualTo(Bounds("UpdateBanner").Top + 0.5);
+                    s.Height.Should().BeLessThan(80, "a few lines, not a paragraph");
+                }
+                catch (Exception ex) { failure = ex; }
+                finally { System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+            });
+            thread.SetApartmentState(System.Threading.ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+            if (failure != null) throw new Xunit.Sdk.XunitException(failure.ToString());
+        }
+
         // ------------------------------------------------------------------ #13 mic change saved during a recording
 
         [Fact]

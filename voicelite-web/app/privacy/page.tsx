@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy Policy - VoiceLite",
   alternates: { canonical: "/privacy" },
-  description: "VoiceLite privacy policy: 100% offline voice processing, GDPR compliance, and data protection. Your voice never leaves your device.",
+  description: "VoiceLite privacy policy: your voice is processed on your own PC and never uploaded. What we collect, which services we use, and your rights.",
 };
 
 export default function PrivacyPolicy() {
@@ -22,9 +22,11 @@ export default function PrivacyPolicy() {
               desktop application and website (voicelite.app).
             </p>
             <p className="text-gray-700">
-              <strong>Key Privacy Commitment:</strong> VoiceLite processes all voice data 100% offline on your
-              local computer. Your voice recordings never leave your device and are automatically deleted
-              after transcription.
+              <strong>Key Privacy Commitment:</strong> VoiceLite processes all voice data on your own
+              computer. Your voice recordings never leave your device and are automatically deleted
+              after transcription. The app goes online to download its speech models, to check for
+              updates, and to activate a Pro license. It does not send your voice or your dictated text
+              when it does.
             </p>
           </section>
 
@@ -37,7 +39,8 @@ export default function PrivacyPolicy() {
             </p>
             <ul className="list-disc pl-6 mb-4 text-gray-700 space-y-2">
               <li><strong>Voice recordings:</strong> Temporary audio files are created during transcription and immediately deleted after processing</li>
-              <li><strong>Transcribed text:</strong> All text output remains on your device. The app keeps a history of recent dictations on your PC. Items older than 7 days are removed when VoiceLite starts, and you can delete them at any time</li>
+              <li><strong>Transcribed text:</strong> VoiceLite does not send your text anywhere. The app keeps a history of recent dictations on your PC, up to 250 items. Items older than 7 days are removed when VoiceLite starts, and you can delete them at any time</li>
+              <li><strong>Clipboard:</strong> VoiceLite uses the Windows clipboard to put text into your apps, then clears it after a short time. If you have turned on clipboard history or clipboard sync in Windows, Windows may keep a copy or sync it to your other devices. You can turn both off in Windows Settings, under System, Clipboard</li>
               <li><strong>Application settings:</strong> Hotkey preferences, model selection, and UI settings stored in %LOCALAPPDATA%\VoiceLite\</li>
               <li><strong>Local error logs:</strong> The app automatically logs errors to %LOCALAPPDATA%\VoiceLite\logs\ for troubleshooting. These logs are stored only on your device and are never transmitted to our servers. You can delete log files at any time.</li>
             </ul>
@@ -61,7 +64,8 @@ export default function PrivacyPolicy() {
             <p className="text-gray-700 mb-4">
               Our website does not use analytics or tracking cookies. Like any website, our servers see your IP
               address. We use it to limit abuse, and may keep it with records of license activity. If you send us feedback through the website, we receive your
-              message, your browser type, and your email address if you choose to give it.
+              message, your browser type, the address of the page you sent it from (including any VoiceLite or
+              Windows version in that address), and your email address if you choose to give it.
             </p>
           </section>
 
@@ -113,10 +117,28 @@ export default function PrivacyPolicy() {
                 </a>)
               </li>
               <li>
-                <strong>GitHub:</strong> The app downloads its speech model and updates from GitHub, and checks there once a
-                day for a new version. GitHub sees your IP address when it does (
+                <strong>GitHub:</strong> The app downloads its speech model and updates from GitHub. It checks there
+                for a new version when it starts and every 24 hours while it runs, unless you turn this off in settings. GitHub sees your IP address when it does (
                 <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
                   GitHub Privacy Statement
+                </a>)
+              </li>
+              <li>
+                <strong>Vercel:</strong> Hosts our website and license server, and sees your IP address when you or the app connect to them (
+                <a href="https://vercel.com/legal/privacy-notice" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                  Vercel Privacy Notice
+                </a>)
+              </li>
+              <li>
+                <strong>Supabase:</strong> Hosts our database, which holds license records (email address, license key, device hashes, computer name, IP address) and website feedback (
+                <a href="https://supabase.com/privacy" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                  Supabase Privacy Policy
+                </a>)
+              </li>
+              <li>
+                <strong>Upstash:</strong> Limits repeated requests to our website and license server, using your IP address and, for license checks, your license key (
+                <a href="https://upstash.com/trust/privacy.pdf" className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                  Upstash Privacy Policy
                 </a>)
               </li>
             </ul>

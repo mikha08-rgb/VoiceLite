@@ -40,6 +40,9 @@ namespace VoiceLite.Services
         private uint currentVirtualKey = 0xA4; // VK_LMENU (Left Alt)
         private bool isKeyDown = false;
 
+        // Test seam: tests must not press real keys.
+        internal Func<int, bool> IsKeyPressed { get; set; } = vKey => (GetAsyncKeyState(vKey) & 0x8000) != 0;
+
         private readonly object stateLock = new();
         private readonly Dispatcher dispatcher;
 
@@ -238,7 +241,12 @@ namespace VoiceLite.Services
                 {
                     while (!cts.IsCancellationRequested)
                     {
-                        bool keyPressed = (GetAsyncKeyState(vKey) & 0x8000) != 0;
+                        bool keyPressed = IsKeyPressed(vKey);
+                        if (TextInjector.IsSendingKeys) // our own Ctrl+V, not the user
+                        {
+                            await Task.Delay(15, cts.Token).ConfigureAwait(false);
+                            continue;
+                        }
                         bool raisePressed = false;
                         bool raiseReleased = false;
 

@@ -178,6 +178,103 @@ namespace VoiceLite.Tests.Services
             calls.Should().Be(3 * SpeechSplitter.PaddingsTried.Length, "the whole piece, then each half once");
         }
 
+        /// <summary>What v2.5.4 spent on this audio: every retry for every piece (a lone piece still gets them all).</summary>
+        private static int DecodesWithFullEffort(float[] audio, Func<float[], string> decode)
+        {
+            int calls = 0;
+            foreach (var (start, length) in SpeechSplitter.Split(audio))
+                SpeechSplitter.DecodeInPieces(audio.AsSpan(start, length).ToArray(),
+                    piece => { calls++; return decode(piece); }, CancellationToken.None);
+            return calls;
+        }
+
+        private static float[] Noise(double seconds)
+        {
+            var random = new Random(3);
+            return Enumerable.Range(0, (int)(seconds * Rate)).Select(_ => (float)(random.NextDouble() - 0.5) * 0.004f).ToArray();
+        }
+
+        /// <summary>Decoder that hears text only in audio containing <paramref name="mark"/>, and only without the first padding.</summary>
+        private static Func<float[], string> HearsOnlyOnARetry(float mark, Action? onCall = null) => padded =>
+        {
+            onCall?.Invoke();
+            bool firstPadding = padded[SpeechSplitter.PaddingsTried[0] - 1] == 0f;
+            return !firstPadding && Array.IndexOf(padded, mark) >= 0 ? "Heard." : "";
+        };
+
+        [Fact]
+        public void FiveMinutesOfFaintNoise_StayEmpty_WithFewDecodes()
+        {
+            int calls = 0;
+            var audio = Noise(300);
+
+            SpeechSplitter.DecodeInPieces(audio, _ => { calls++; return ""; }, CancellationToken.None)
+                .Should().BeEmpty();
+
+            calls.Should().BeLessThan(DecodesWithFullEffort(audio, _ => "") * 6 / 10);
+        }
+
+        [Fact]
+        public void ACoughAtTheEndOfALongQuietRecording_DoesNotMakeEveryPieceBeRetried()
+        {
+            int calls = 0;
+            var audio = Noise(300);
+            Array.Fill(audio, 0.3f, audio.Length - 3 * Rate, Rate / 4);
+
+            SpeechSplitter.DecodeInPieces(audio, padded =>
+            {
+                calls++;
+                return padded.Contains(0.3f) ? "Uh." : "";
+            }, CancellationToken.None).Should().Be("Uh.");
+
+            calls.Should().BeLessThan(
+                DecodesWithFullEffort(audio, p => p.Contains(0.3f) ? "Uh." : "") * 6 / 10);
+        }
+
+        [Fact]
+        public void NinetySeconds_WithSpeechOnlyInTheLastPiece_ThatNeedsTheSecondPadding_IsKept()
+        {
+            // Not even louder than the rest: short recordings get every retry.
+            var audio = Noise(90);
+            audio[^(2 * Rate)] = 0.0015f;
+
+            SpeechSplitter.DecodeInPieces(audio, HearsOnlyOnARetry(0.0015f), CancellationToken.None)
+                .Should().Be("Heard.");
+        }
+
+        [Fact]
+        public void SpeechAnywhereInALongQuietRecording_GetsEveryRetry()
+        {
+            // Ten short words, 6+ dB over the background, more than QuietPiecesRetried alone would cover.
+            var audio = Noise(300);
+            var pieces = SpeechSplitter.Split(audio);
+            for (int i = 0; i < 10; i++)
+                Array.Fill(audio, 0.01f, pieces[2 * i].Start + 4 * Rate, Rate / 5);
+
+            var text = SpeechSplitter.DecodeInPieces(audio, HearsOnlyOnARetry(0.01f), CancellationToken.None);
+
+            text.Split("Heard.").Length.Should().BeGreaterThan(10);
+        }
+
+        [Fact]
+        public void RetriedPieces_KeepTheirPlaceInTheText()
+        {
+            var audio = Noise(60);
+            var pieces = SpeechSplitter.Split(audio);
+            pieces.Count.Should().BeGreaterThan(2);
+            for (int i = 0; i < pieces.Count; i++)
+                audio[pieces[i].Start + Rate] = i + 1;
+
+            var text = SpeechSplitter.DecodeInPieces(audio, padded =>
+            {
+                int which = (int)padded.Max();
+                bool firstPadding = padded[SpeechSplitter.PaddingsTried[0] - 1] == 0f;
+                return which == 2 && firstPadding ? "" : $"P{which}.";
+            }, CancellationToken.None);
+
+            text.Should().Be(string.Join(" ", Enumerable.Range(1, pieces.Count).Select(i => $"P{i}.")));
+        }
+
         [Theory]
         [InlineData("")]
         [InlineData("First In In In In In In In In In In In In")]

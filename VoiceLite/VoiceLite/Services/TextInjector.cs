@@ -17,6 +17,7 @@ namespace VoiceLite.Services
         private const int CLIPBOARD_READY_DELAY_MS = 20;       // Wait for clipboard to be ready across applications
         public const int CLIPBOARD_AUTO_CLEAR_DELAY_MS = 2000; // Delay before auto-clearing transcription from clipboard (auto-paste flow)
         public const int CLIPBOARD_MANUAL_PASTE_HOLD_MS = 30000; // Longer hold for manual-paste flow — clinician needs time to click into target field
+        private const int KEYS_UP_WAIT_MS = 10000;               // How long a finished dictation waits for held keys before it is only copied
         private const int KEY_MODIFIER_DELAY_MS = 5;            // Delay for modifier keys (Ctrl)
         private const int KEY_RELEASE_DELAY_MS = 2;             // Delay after releasing keys
 
@@ -58,6 +59,128 @@ namespace VoiceLite.Services
                 ErrorLogger.LogError("TextInjector.InjectText", ex);
                 throw new InvalidOperationException($"Failed to inject text: {ex.Message}", ex);
             }
+        }
+
+        /// <summary>
+        /// The window the dictation belongs to, or Zero when there is none to protect: nothing in front,
+        /// VoiceLite itself, or a piece of Windows (taskbar, desktop, Start, Alt-Tab).
+        /// </summary>
+        public static IntPtr CaptureTargetWindow()
+        {
+            IntPtr hWnd = GetForegroundWindow();
+            return IsOwnWindow(hWnd) || IsShellClass(ClassOf(hWnd)) ? IntPtr.Zero : hWnd;
+        }
+
+        /// <summary>
+        /// TryInjectText, once Ctrl/Alt/Shift/Win and the hotkey are up: a key still held turns our
+        /// Ctrl+V into another shortcut. Returns false (nothing typed) if they stay down. Waits
+        /// without blocking the calling thread.
+        /// </summary>
+        public async Task<bool> TryInjectTextAsync(string text, IntPtr targetWindow, int hotkeyVirtualKey)
+        {
+            // Two tries: someone typing can press Shift between the wait and our keystroke. A refused
+            // try has sent no key, and the target window is checked again.
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                if (!await WaitUntilAsync(() => !AnyKeyHeld(hotkeyVirtualKey), KEYS_UP_WAIT_MS))
+                {
+                    ErrorLogger.LogWarning("TryInjectText: a modifier or the hotkey is still held down - not pasting");
+                    return false;
+                }
+                if (_disposed) return false;
+                if (TryInjectText(text, targetWindow, hotkeyVirtualKey)) return true;
+            }
+            return false;
+        }
+
+        internal static async Task<bool> WaitUntilAsync(Func<bool> condition, int timeoutMs)
+        {
+            long end = Environment.TickCount64 + timeoutMs;
+            while (!condition())
+            {
+                if (Environment.TickCount64 >= end) return false;
+                await Task.Delay(15);
+            }
+            return true;
+        }
+
+        private static bool AnyKeyHeld(int hotkeyVirtualKey)
+            => AnyKeyHeld(hotkeyVirtualKey, key => (GetAsyncKeyState(key) & 0x8000) != 0);
+
+        internal static bool AnyKeyHeld(int hotkeyVirtualKey, Func<int, bool> isDown)
+            => isDown(VK_SHIFT) || isDown(VK_CONTROL) || isDown(VK_MENU) || isDown(VK_LWIN) || isDown(VK_RWIN)
+                || (hotkeyVirtualKey != 0 && isDown(hotkeyVirtualKey));
+
+        // GetAsyncKeyState also reports the keys we send. HotkeyManager polls it, so without this a
+        // Ctrl hotkey would see our Ctrl+V as a press. The tail covers a poll that just read the state.
+        private static long sendingKeysUntilTick;
+        internal static bool IsSendingKeys => Environment.TickCount64 < Interlocked.Read(ref sendingKeysUntilTick);
+        internal static void MarkSendingKeys(bool sending)
+            => Interlocked.Exchange(ref sendingKeysUntilTick, sending ? long.MaxValue : Environment.TickCount64 + 50);
+
+        /// <summary>
+        /// Pastes a finished dictation, but never into a window the user moved to after ending it
+        /// (see <see cref="ChoosePasteWindow"/>). Returns false when nothing was typed; the caller must
+        /// then keep the text on the clipboard and say so. Throws like InjectText.
+        /// </summary>
+        internal bool TryInjectText(string text, IntPtr targetWindow, int hotkeyVirtualKey = 0)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return true;
+
+            IntPtr foreground = GetForegroundWindow();
+            IntPtr pasteInto = ChoosePasteWindow(targetWindow, IsWindow(targetWindow), foreground,
+                IsOwnWindow(foreground), CannotTakeText(ClassOf(foreground)));
+            ErrorLogger.LogWarning($"TryInjectText: {text.Length} chars, target={targetWindow}, foreground={foreground}, pasting into={pasteInto}");
+            if (pasteInto == IntPtr.Zero) return false;
+
+            try
+            {
+                if (!PasteViaClipboard(text, pasteInto, onlyIntoTarget: true, hotkeyVirtualKey)) return false;
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogError("TextInjector.TryInjectText", ex);
+                throw new InvalidOperationException($"Failed to inject text: {ex.Message}", ex);
+            }
+            ScheduleClipboardClear(text);
+            return true;
+        }
+
+        /// <summary>The window to paste into, or Zero for none.</summary>
+        internal static IntPtr ChoosePasteWindow(
+            IntPtr target, bool targetExists, IntPtr foreground, bool foregroundIsOurs, bool foregroundCannotTakeText)
+        {
+            // No window to protect: whatever the user has in front, unless the text would vanish there.
+            if (target == IntPtr.Zero)
+                return foregroundIsOurs || foregroundCannotTakeText ? IntPtr.Zero : foreground;
+
+            // Focus is only taken back from VoiceLite itself (the user looked at its window to check
+            // progress). Taking it from another app would send what they type there into the target.
+            return targetExists && (foreground == target || foregroundIsOurs) ? target : IntPtr.Zero;
+        }
+
+        // Taskbar, desktop, tray overflow, Alt-Tab / Task View (Windows 10 and 11).
+        internal static bool CannotTakeText(string windowClass) => windowClass is
+            "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW" or
+            "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland" or
+            "MultitaskingViewFrame" or "XamlExplorerHostIslandWindow" or "ForegroundStaging" or "TaskSwitcherWnd";
+
+        // Start and Search are bare CoreWindows (store apps sit in an ApplicationFrameWindow). Search
+        // takes text, so they may be pasted into, but nobody means them once they are closed.
+        internal static bool IsShellClass(string windowClass)
+            => CannotTakeText(windowClass) || windowClass == "Windows.UI.Core.CoreWindow";
+
+        private static string ClassOf(IntPtr hWnd)
+        {
+            var name = new System.Text.StringBuilder(256);
+            return GetClassName(hWnd, name, name.Capacity) > 0 ? name.ToString() : string.Empty;
+        }
+
+        private static bool IsOwnWindow(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero) return false;
+            GetWindowThreadProcessId(hWnd, out uint processId);
+            return processId == (uint)Environment.ProcessId;
         }
 
         private void InjectViaClipboard(string text, IntPtr targetHandle)
@@ -113,8 +236,10 @@ namespace VoiceLite.Services
             return currentClipboard != null && currentClipboard == expectedText;
         }
 
-        private void PasteViaClipboard(string text, IntPtr targetHandle)
+        /// <returns>false when <paramref name="onlyIntoTarget"/> is set and the target was not in front or a key was held, so no key was sent.</returns>
+        private bool PasteViaClipboard(string text, IntPtr targetHandle, bool onlyIntoTarget = false, int hotkeyVirtualKey = 0)
         {
+            bool pasted = false;
             // Acquire semaphore to serialize clipboard operations and prevent thread accumulation
             // if a previous operation timed out but is still running.
             if (!_clipboardSemaphore.Wait(TimeSpan.FromSeconds(5)))
@@ -138,7 +263,7 @@ namespace VoiceLite.Services
                     {
                         SetClipboardText(text);
                         Thread.Sleep(CLIPBOARD_READY_DELAY_MS);
-                        SimulateCtrlV(targetHandle);
+                        pasted = SimulateCtrlV(targetHandle, onlyIntoTarget, hotkeyVirtualKey);
                     }
                     catch (Exception ex)
                     {
@@ -171,6 +296,8 @@ namespace VoiceLite.Services
                 {
                     throw new InvalidOperationException("Clipboard operation failed.", workerException);
                 }
+
+                return pasted;
             }
             catch (InvalidOperationException)
             {
@@ -219,7 +346,7 @@ namespace VoiceLite.Services
             throw new InvalidOperationException("Unable to access clipboard.");
         }
 
-        private void SimulateCtrlV(IntPtr targetHandle)
+        private bool SimulateCtrlV(IntPtr targetHandle, bool onlyIntoTarget, int hotkeyVirtualKey)
         {
             try
             {
@@ -242,6 +369,14 @@ namespace VoiceLite.Services
                     ErrorLogger.LogWarning($"Target window {targetHandle} no longer valid in SimulateCtrlV, using current foreground window");
                 }
 
+                // Last look before the keystroke: the user may have switched or pressed a key since.
+                if (onlyIntoTarget && (GetForegroundWindow() != targetHandle || AnyKeyHeld(hotkeyVirtualKey)))
+                {
+                    ErrorLogger.LogWarning($"Target window {targetHandle} is not in front, or a key is held, in SimulateCtrlV - not pasting");
+                    return false;
+                }
+
+                MarkSendingKeys(true);
                 keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYDOWN, 0);
                 Thread.Sleep(KEY_MODIFIER_DELAY_MS);
                 keybd_event(VK_V, 0, KEYEVENTF_KEYDOWN, 0);
@@ -253,11 +388,16 @@ namespace VoiceLite.Services
 #if DEBUG
                 ErrorLogger.LogMessage("Ctrl+V simulation completed");
 #endif
+                return true;
             }
             catch (Exception ex)
             {
                 ErrorLogger.LogError("SimulateCtrlV failed", ex);
                 throw;
+            }
+            finally
+            {
+                MarkSendingKeys(false);
             }
         }
 
@@ -367,6 +507,10 @@ namespace VoiceLite.Services
         // Virtual key codes
         private const byte VK_CONTROL = 0x11;
         private const byte VK_V = 0x56;
+        private const int VK_SHIFT = 0x10;
+        private const int VK_MENU = 0x12; // Alt
+        private const int VK_LWIN = 0x5B;
+        private const int VK_RWIN = 0x5C;
 
         // Key event flags
         private const uint KEYEVENTF_KEYDOWN = 0x0000;
@@ -374,6 +518,12 @@ namespace VoiceLite.Services
 
         [DllImport("user32.dll")]
         private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, int dwExtraInfo);
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();

@@ -7,9 +7,9 @@ import { CURRENT_VERSION } from '@/lib/version';
 const DOWNLOAD = `/api/download?version=${CURRENT_VERSION}`;
 
 const QUESTIONS = [
-  { q: 'Does it need the internet?', a: 'Once, to download the speech model (about 490 MB) the first time you open it. After that you can dictate offline. It checks for updates once a day, which you can turn off. Pro goes online once per PC to activate your license, and once more if you want translation (about 154 MB).' },
+  { q: 'Does it need the internet?', a: 'Once, to download the speech model (about 490 MB) the first time you open it. After that you can dictate offline. It checks for updates when it starts and once a day after that, which you can turn off. Pro goes online once per PC to activate your license, and once more if you want translation (about 154 MB).' },
   { q: 'What do I get with Pro?', a: 'Two things: your own list of words and how you want them written, and Spanish, French or German speech turned into English text. Dictation itself is the same in both, with the same accuracy.' },
-  { q: 'Do I need a powerful computer?', a: 'No. It runs on the processor, so you don\'t need a graphics card. You need 64-bit Windows 10 or 11 and about 2 GB of free disk space to set it up.' },
+  { q: 'Do I need a powerful computer?', a: 'No. It runs on the processor, so you don\'t need a graphics card. You need 64-bit Windows 10 or 11, 8 GB of memory, and about 2 GB of free disk space to set it up.' },
   { q: 'Which languages does it work in?', a: 'It uses NVIDIA\'s Parakeet v3 speech model, which recognizes 25 European languages, including English, Spanish, French and German. You don\'t have to pick one. The app itself is in English.' },
   { q: 'How long can I talk?', a: 'Up to five minutes at a time when you press to start and stop. If you hit the limit, it stops and types what you\'ve said so far. Dictations of a minute or two come out more accurate than very long ones.' },
   { q: 'Why does Windows warn me when I install it?', a: 'The installer isn\'t signed with a paid certificate, so Windows may say it doesn\'t recognize it. Choose More info, then Run anyway. The source code is on GitHub if you\'d like to read it first.' },
@@ -89,7 +89,7 @@ export default function HomePage() {
           <li><b>Press or hold</b><span>Tap the hotkey to start and stop, or hold it while you talk. You can change the keys.</span></li>
           <li><b>Shows it&apos;s listening</b><span>A small pill at the bottom of the screen moves with your voice.</span></li>
           <li><b>Text shortcuts</b><span>Say a short phrase and get a longer one, like your address.</span></li>
-          <li><b>Keeps a week of history</b><span>Copy or reuse something you dictated earlier. It&apos;s stored on your PC.</span></li>
+          <li><b>Keeps a week of history</b><span>Copy or reuse something you dictated earlier, up to 250 items. It&apos;s stored on your PC.</span></li>
         </ul>
       </section>
 

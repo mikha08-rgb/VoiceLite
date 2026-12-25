@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -26,6 +27,11 @@ namespace VoiceLite.Services.Audio
         // it going again. Without silence it returned nothing for 40 of 122 short Spanish clips,
         // with 0.6 s for 1. It returned nothing for noise either way, so retrying invents no text.
         internal static readonly int[] PaddingsTried = { SampleRate * 6 / 10, SampleRate * 3 / 10, 0 };
+
+        // An empty piece costs 8 or more further decodes, and in a long quiet recording nearly every piece
+        // is empty. All retries go to each empty piece that is clearly louder than the background,
+        // and to this many of the loudest others (so all of them up to 90 s of audio).
+        internal const int QuietPiecesRetried = 9;
 
         private const int FrameSamples = SampleRate / 50; // 20 ms
         private const int QuietFrames = 20;               // 400 ms: favours sentence pauses over commas
@@ -56,24 +62,77 @@ namespace VoiceLite.Services.Audio
         internal static string DecodeInPieces(
             float[] samples, Func<float[], string> decode, CancellationToken cancellationToken)
         {
-            var texts = new List<string>();
-            foreach (var (start, length) in Split(samples))
+            var pieces = Split(samples);
+            var texts = new List<string>[pieces.Count];
+            var empty = new List<int>();
+            float[] Audio(int i) => samples.AsSpan(pieces[i].Start, pieces[i].Length).ToArray();
+
+            for (int i = 0; i < pieces.Count; i++)
             {
-                DecodePiece(samples.AsSpan(start, length).ToArray(), decode, texts, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                texts[i] = new List<string>();
+                var piece = Audio(i);
+                var first = decode(Pad(piece, PaddingsTried[0])).Trim();
+                if (first.Length == 0) empty.Add(i);
+                else DecodePiece(piece, decode, texts[i], cancellationToken, first);
             }
-            return string.Join(" ", texts);
+
+            foreach (int i in WorthRetrying(samples, pieces, empty))
+                DecodePiece(Audio(i), decode, texts[i], cancellationToken, first: string.Empty);
+
+            return string.Join(" ", texts.SelectMany(t => t));
         }
 
+        private static IEnumerable<int> WorthRetrying(
+            float[] samples, List<(int Start, int Length)> pieces, List<int> empty)
+        {
+            if (empty.Count <= QuietPiecesRetried) return empty;
+
+            var frames = new double[samples.Length / FrameSamples];
+            for (int f = 0; f < frames.Length; f++)
+                for (int i = f * FrameSamples; i < (f + 1) * FrameSamples; i++)
+                    frames[f] += samples[i] * samples[i];
+
+            double background = frames.OrderBy(e => e).ElementAt(frames.Length / 10);
+
+            // Loudest 100 ms: enough for one short word in an otherwise quiet piece.
+            const int window = 5;
+            double Loudest(int p)
+            {
+                int from = pieces[p].Start / FrameSamples;
+                int to = Math.Min(frames.Length, (pieces[p].Start + pieces[p].Length) / FrameSamples);
+                double loudest = 0;
+                for (int f = from; f + window <= to; f++)
+                    loudest = Math.Max(loudest, frames.AsSpan(f, window).ToArray().Average());
+                return loudest;
+            }
+
+            return empty
+                .Select(p => (Piece: p, Level: Loudest(p)))
+                .OrderByDescending(x => x.Level)
+                .Where((x, rank) => rank < QuietPiecesRetried || x.Level > 4 * background) // 4x energy = 6 dB
+                .Select(x => x.Piece)
+                .ToList();
+        }
+
+        private static float[] Pad(float[] piece, int padding)
+        {
+            var padded = new float[piece.Length + 2 * padding];
+            piece.CopyTo(padded, padding);
+            return padded;
+        }
+
+        /// <param name="first">Result for the first padding, when the caller already has it.</param>
         private static void DecodePiece(
-            float[] piece, Func<float[], string> decode, List<string> texts, CancellationToken cancellationToken)
+            float[] piece, Func<float[], string> decode, List<string> texts, CancellationToken cancellationToken,
+            string? first = null)
         {
             var text = string.Empty;
             foreach (int padding in PaddingsTried)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var padded = new float[piece.Length + 2 * padding];
-                piece.CopyTo(padded, padding);
-                var attempt = decode(padded).Trim();
+                var attempt = first ?? decode(Pad(piece, padding)).Trim();
+                first = null;
                 if (attempt.Length == 0)
                     continue;
                 text = attempt;
