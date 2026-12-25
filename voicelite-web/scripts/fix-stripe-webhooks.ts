@@ -2,9 +2,13 @@
  * Fix Missing Stripe Webhooks
  *
  * This script:
- * 1. Fetches all successful payments from Stripe
+ * 1. Fetches every completed checkout from Stripe and skips fully refunded ones
  * 2. Creates missing License records in the database
  * 3. Sends license emails to customers who never received them
+ *
+ * A purchase counts as handled when a license exists for its payment, whatever that
+ * license's status is, so refunded and hand-issued licenses are left alone.
+ * Purchases it cannot judge safely are only listed for a manual check.
  *
  * Use this when Stripe webhooks failed to process purchases.
  */
@@ -14,6 +18,7 @@ import { prisma } from '../lib/prisma';
 import { sendLicenseEmail } from '../lib/emails/license-email';
 import { upsertLicenseFromStripe, recordLicenseEvent } from '../lib/licensing';
 import { normalizeEmail } from '../lib/email-address';
+import { describeError } from '../lib/logger';
 import { LicenseType } from '@prisma/client';
 
 function getStripeClient() {
@@ -25,7 +30,7 @@ function getStripeClient() {
   });
 }
 
-async function fixMissingWebhooks(dryRun: boolean = true) {
+export async function fixMissingWebhooks(dryRun: boolean = true) {
   console.log('🔍 Checking Stripe for Missing Purchases\n');
   console.log('='.repeat(70));
 
@@ -37,72 +42,82 @@ async function fixMissingWebhooks(dryRun: boolean = true) {
   const stripe = getStripeClient();
 
   try {
-    // Step 1: Get all successful checkout sessions
-    console.log('\n📊 Step 1: Fetching Successful Stripe Checkouts...');
-
-    const sessions = await stripe.checkout.sessions.list({
-      limit: 100,
-      expand: ['data.customer', 'data.subscription', 'data.payment_intent']
-    });
-
-    const successfulSessions = sessions.data.filter(s => s.payment_status === 'paid');
-    console.log(`   Found ${successfulSessions.length} paid checkout session(s)\n`);
-
-    if (successfulSessions.length === 0) {
-      console.log('✅ No paid checkouts found. Either:');
-      console.log('   - No purchases have been made yet');
-      console.log('   - Or purchases are older than Stripe\'s default limit');
-      console.log('\nTo check older purchases, modify the script to add created filter.');
-      return;
-    }
-
-    // Step 2: Check which ones are missing from database
-    console.log('📊 Step 2: Checking Database for Missing Licenses...\n');
+    console.log('\n📊 Step 1: Comparing Completed Stripe Checkouts With the Database...');
 
     const missingPurchases: Array<{
       session: Stripe.Checkout.Session;
       email: string;
       customerId: string;
-      type: LicenseType;
-      subscriptionId?: string;
-      paymentIntentId?: string;
+      paymentRef: string;
+      otherLicenses: number;
     }> = [];
+    const manualChecks: string[] = [];
+    let checked = 0;
+    let refunded = 0;
 
-    for (const session of successfulSessions) {
-      const email = normalizeEmail(session.customer_email || session.customer_details?.email);
-      const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
+    // for await fetches every page, not only the first 100 sessions.
+    for await (const session of stripe.checkout.sessions.list({
+      limit: 100,
+      status: 'complete',
+      expand: ['data.payment_intent.latest_charge'],
+    })) {
+      checked++;
+      const payment = session.payment_intent as Stripe.PaymentIntent | null;
+      const charge = payment?.latest_charge as Stripe.Charge | null | undefined;
+      const subscriptionId = typeof session.subscription === 'string' ? session.subscription : session.subscription?.id;
 
-      if (!email || !customerId) {
-        console.log(`   ⚠️  Skipping session ${session.id} - missing usable email or customer ID`);
+      // The webhook stores the payment ID, or the session ID for a 100% promo code.
+      // An admin may have entered any of these by hand.
+      const references = [payment?.id, session.id, charge?.id].filter(id => id !== undefined);
+      const existingLicense = await prisma.license.findFirst({
+        where: {
+          OR: [
+            { stripePaymentIntentId: { in: references } },
+            ...(subscriptionId ? [{ stripeSubscriptionId: subscriptionId }] : []),
+          ],
+        },
+      });
+      if (existingLicense) continue;
+
+      if (charge?.refunded) { // true only for a full refund
+        refunded++;
         continue;
       }
 
-      // Check if license exists
-      const existingLicense = await prisma.license.findFirst({
-        where: {
-          stripeCustomerId: customerId
-        }
-      });
+      const email = normalizeEmail(session.customer_email || session.customer_details?.email);
+      const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
 
-      if (!existingLicense) {
-        const plan = session.metadata?.plan ?? (session.mode === 'subscription' ? 'quarterly' : 'lifetime');
-        const isSubscription = plan === 'quarterly';
-
-        missingPurchases.push({
-          session,
-          email,
-          customerId,
-          type: isSubscription ? LicenseType.SUBSCRIPTION : LicenseType.LIFETIME,
-          subscriptionId: isSubscription ? (typeof session.subscription === 'string' ? session.subscription : session.subscription?.id) : undefined,
-          paymentIntentId: !isSubscription ? (typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id) : undefined
-        });
+      let problem: string | null = null;
+      if (session.mode !== 'payment') problem = `${session.mode} checkout, no longer sold`;
+      else if (session.payment_status === 'unpaid') problem = 'not paid yet';
+      else if (!email || !customerId) problem = 'missing usable email or customer ID';
+      else if (charge?.disputed) problem = 'payment is disputed';
+      else if (!charge && session.amount_total !== 0) problem = 'no charge found, cannot rule out a refund';
+      if (problem || !email || !customerId) {
+        manualChecks.push(`${session.id}: ${problem}`);
+        continue;
       }
+
+      missingPurchases.push({
+        session,
+        email,
+        customerId,
+        paymentRef: payment?.id ?? session.id,
+        otherLicenses: await prisma.license.count({ where: { email: email.toLowerCase() } }),
+      });
+    }
+
+    console.log(`   Checked ${checked} completed checkout(s), skipped ${refunded} fully refunded\n`);
+    if (manualChecks.length > 0) {
+      console.log(`⚠️  ${manualChecks.length} checkout(s) without a license need a manual check in Stripe:`);
+      manualChecks.forEach(line => console.log(`   - ${line}`));
+      console.log('');
     }
 
     console.log(`   Found ${missingPurchases.length} purchase(s) missing from database:\n`);
 
     if (missingPurchases.length === 0) {
-      console.log('✅ All Stripe purchases are already in the database!');
+      console.log('✅ No purchase needs a new license.');
       console.log('   The issue might be that emails failed to send (not webhook failure).\n');
       return;
     }
@@ -110,9 +125,12 @@ async function fixMissingWebhooks(dryRun: boolean = true) {
     // Display missing purchases
     missingPurchases.forEach((purchase, i) => {
       console.log(`   ${i + 1}. ${purchase.email}`);
-      console.log(`      Type: ${purchase.type}`);
       console.log(`      Customer ID: ${purchase.customerId}`);
       console.log(`      Session ID: ${purchase.session.id}`);
+      console.log(`      Payment: ${purchase.paymentRef}`);
+      if (purchase.otherLicenses > 0) {
+        console.log(`      ⚠️  This address already has ${purchase.otherLicenses} other license(s) - check for a hand-issued replacement`);
+      }
       console.log(`      Amount: $${(purchase.session.amount_total || 0) / 100}`);
       console.log(`      Date: ${new Date(purchase.session.created * 1000).toISOString()}`);
       console.log('');
@@ -146,28 +164,14 @@ async function fixMissingWebhooks(dryRun: boolean = true) {
 
       try {
         // Create license
-        let periodEndsAt: Date | undefined;
-        let subscriptionStatus: string | undefined;
-
-        if (purchase.type === LicenseType.SUBSCRIPTION && purchase.subscriptionId) {
-          const subscription = await stripe.subscriptions.retrieve(purchase.subscriptionId);
-          subscriptionStatus = subscription.status;
-          periodEndsAt = subscription.current_period_end
-            ? new Date(subscription.current_period_end * 1000)
-            : undefined;
-        }
-
         const license = await upsertLicenseFromStripe({
           email: purchase.email,
-          type: purchase.type,
+          type: LicenseType.LIFETIME,
           stripeCustomerId: purchase.customerId,
-          stripeSubscriptionId: purchase.subscriptionId,
-          stripePaymentIntentId: purchase.paymentIntentId,
-          subscriptionStatus,
-          periodEndsAt
+          stripePaymentIntentId: purchase.paymentRef,
         });
 
-        console.log(`   ✅ License created: ${license.licenseKey}`);
+        console.log(`   ✅ License created: ${license.id}`);
 
         // Send email
         const emailResult = await sendLicenseEmail({
@@ -184,9 +188,9 @@ async function fixMissingWebhooks(dryRun: boolean = true) {
           });
           successCount++;
         } else {
-          console.log(`   ❌ Email failed: ${emailResult.error}`);
+          console.log(`   ❌ Email failed: ${describeError(emailResult.error)}`);
           await recordLicenseEvent(license.id, 'email_failed', {
-            error: emailResult.error instanceof Error ? emailResult.error.message : String(emailResult.error),
+            error: describeError(emailResult.error),
             email: purchase.email,
             reason: 'retroactive_webhook_fix'
           });
@@ -233,4 +237,5 @@ async function main() {
   }
 }
 
-main();
+// Not when a test imports this file.
+if (require.main === module) main();
