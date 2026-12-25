@@ -2032,6 +2032,7 @@ namespace VoiceLite
             if (result == MessageBoxResult.Yes)
             {
                 historyService?.ClearHistory();
+                settingsFile.DeleteDamagedCopies(DateTime.MaxValue);
                 _ = UpdateHistoryUI();
                 SaveSettings();
 
@@ -2053,6 +2054,7 @@ namespace VoiceLite
             if (result == MessageBoxResult.Yes)
             {
                 historyService?.ClearHistory();
+                settingsFile.DeleteDamagedCopies(DateTime.MaxValue);
                 _ = UpdateHistoryUI();
                 SaveSettings();
 

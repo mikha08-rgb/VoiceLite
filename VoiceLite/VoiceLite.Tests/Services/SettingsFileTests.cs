@@ -168,6 +168,25 @@ namespace VoiceLite.Tests.Services
 
         // TRIPWIRE: MainWindow cannot be constructed in a unit test.
         [Fact]
+        public void DamagedCopies_GoAfterThirtyDays_AndAllAtOnceWhenTheHistoryIsCleared()
+        {
+            string old = SettingsPath + ".bad", recent = SettingsPath + ".bad-20261225-120000";
+            File.WriteAllText(old, "old");
+            File.WriteAllText(recent, "recent");
+            File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-31));
+
+            var file = new SettingsFile(SettingsPath);
+            file.LoadOrDefault(out _);
+            File.Exists(old).Should().BeFalse();
+            File.Exists(recent).Should().BeTrue();
+
+            file.Save("{}");
+            file.DeleteDamagedCopies(DateTime.MaxValue);
+            File.Exists(recent).Should().BeFalse();
+            File.Exists(SettingsPath).Should().BeTrue("only the copies go");
+        }
+
+        [Fact]
         public void Wiring_MainWindow_LoadsAndSavesOnlyThroughSettingsFile()
         {
             var source = RepoSourceFile.ReadApp("MainWindow.xaml.cs");

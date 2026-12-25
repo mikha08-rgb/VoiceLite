@@ -24,6 +24,33 @@ namespace VoiceLite.Services
         /// </summary>
         internal bool SavesBlocked { get; private set; }
 
+        /// <summary>A copy holds dictation history, so it is not kept for ever.</summary>
+        internal static readonly TimeSpan KeepDamagedCopiesFor = TimeSpan.FromDays(30);
+
+        /// <summary>
+        /// Deletes the copies of damaged settings files made before <paramref name="madeBefore"/>.
+        /// Clearing the history deletes them all: it is still in them.
+        /// </summary>
+        internal void DeleteDamagedCopies(DateTime madeBefore)
+        {
+            try
+            {
+                string? folder = Path.GetDirectoryName(path);
+                if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder))
+                    return;
+
+                foreach (string copy in Directory.GetFiles(folder, Path.GetFileName(path) + ".bad*"))
+                {
+                    if (File.GetLastWriteTimeUtc(copy) < madeBefore)
+                        File.Delete(copy);
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogError("Could not delete copies of damaged settings", ex);
+            }
+        }
+
         /// <summary>Where the damaged file was copied to, or null if there was none.</summary>
         internal string? DamagedCopyPath { get; private set; }
 
@@ -34,6 +61,7 @@ namespace VoiceLite.Services
         internal Settings LoadOrDefault(out Exception? failure)
         {
             failure = null;
+            DeleteDamagedCopies(DateTime.UtcNow - KeepDamagedCopiesFor);
             if (!File.Exists(path))
             {
                 ErrorLogger.LogMessage("No existing settings found, using defaults");
