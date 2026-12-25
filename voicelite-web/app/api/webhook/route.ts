@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
-import { LicenseType } from '@prisma/client';
+import { LicenseStatus, LicenseType } from '@prisma/client';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import {
   upsertLicenseFromStripe,
@@ -10,6 +10,7 @@ import {
 } from '@/lib/licensing';
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger';
+import { normalizeEmail } from '@/lib/email-address';
 
 // MED-5 FIX: Rate limit email sending (1 per 15 minutes per license).
 // The window is 15 minutes (not 5) so it can actually dedupe the email a
@@ -18,10 +19,6 @@ import { logger } from '@/lib/logger';
 // the time the takeover reprocessed the event - the dedupe could never fire.
 // Keep this comfortably larger than STALE_CLAIM_MS.
 const EMAIL_RATE_LIMIT_MINUTES = 15;
-
-// CRITICAL-2 FIX: Email format validation regex
-// Validates email format before processing to prevent data integrity issues
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 type WebhookOutcome =
   | { kind: 'success' }
@@ -75,6 +72,10 @@ const STALE_CLAIM_MS = 5 * 60 * 1000;
 
 function isProcessed(processedAt: Date): boolean {
   return processedAt.getTime() !== UNPROCESSED_SENTINEL.getTime();
+}
+
+function unfinishedClaimResponse(eventId: string) {
+  return NextResponse.json({ error: 'Event is claimed but not completed', eventId }, { status: 409 });
 }
 
 // Lazy initialization of Stripe client to allow builds without env vars
@@ -142,17 +143,19 @@ export async function POST(request: NextRequest) {
         where: { eventId: event.id },
       });
 
-      if (!existing || isProcessed(existing.processedAt)) {
-        // Fully processed (or claim vanished between create and read) - genuine duplicate
+      if (existing && isProcessed(existing.processedAt)) {
+        // Fully processed - genuine duplicate
         logger.info('Event already processed, skipping', { eventId: event.id });
         return NextResponse.json({ received: true, cached: true });
       }
 
       const staleCutoff = new Date(Date.now() - STALE_CLAIM_MS);
-      if (existing.seenAt >= staleCutoff) {
-        // Another invocation claimed this recently and is presumably still processing
-        logger.info('Event claimed by a live invocation, skipping', { eventId: event.id });
-        return NextResponse.json({ received: true, cached: true });
+      if (!existing || existing.seenAt >= staleCutoff) {
+        // Claimed but not finished: another invocation is still processing it, died
+        // midway, or just failed and released the claim (row gone). Never answer 2xx
+        // here - Stripe would stop retrying an event that may never complete.
+        logger.info('Event claimed but not completed, asking Stripe to retry', { eventId: event.id });
+        return unfinishedClaimResponse(event.id);
       }
 
       // Stale unprocessed claim from a crashed invocation - take it over ATOMICALLY.
@@ -167,8 +170,8 @@ export async function POST(request: NextRequest) {
       });
 
       if (takeover.count !== 1) {
-        logger.info('Lost stale-claim takeover race, skipping', { eventId: event.id });
-        return NextResponse.json({ received: true, cached: true });
+        logger.info('Lost stale-claim takeover race, asking Stripe to retry', { eventId: event.id });
+        return unfinishedClaimResponse(event.id);
       }
 
       // We own the stale claim now - fall through and process. Worst case a crashed
@@ -263,21 +266,14 @@ async function handleCheckoutCompleted(
 ): Promise<WebhookOutcome> {
   logger.info('Webhook: checkout.session.completed', { sessionId: session.id });
 
-  const email = session.customer_email || session.customer_details?.email;
+  const email = normalizeEmail(session.customer_email || session.customer_details?.email);
   const stripeCustomerId = (session.customer as string) ?? '';
 
   logger.debug('Checkout details', { email, stripeCustomerId });
 
   if (!email || !stripeCustomerId) {
-    logger.error('Missing customer email or ID');
+    logger.error(`Missing usable customer email or ID on checkout session ${session.id}`);
     return permanentFailure('Missing customer email or ID on checkout session');
-  }
-
-  // CRITICAL-2 FIX: Validate email format before processing
-  // Prevents data integrity issues from malformed emails
-  if (!EMAIL_REGEX.test(email)) {
-    logger.error('Invalid email format from Stripe', { email: email.substring(0, 50) });
-    return permanentFailure('Invalid email format on checkout session');
   }
 
   const plan = session.metadata?.plan ?? (session.mode === 'subscription' ? 'quarterly' : 'lifetime');
@@ -364,43 +360,55 @@ async function handleCheckoutCompleted(
 
     logger.debug('Creating license in database');
 
-    const license = await upsertLicenseFromStripe({
+    // A late retry must not undo what happened to the license since the first attempt:
+    // the upsert would set a refunded license back to ACTIVE and overwrite an email
+    // the owner corrected by hand.
+    const existing = await prisma.license.findUnique({
+      where: { stripePaymentIntentId: paymentRef },
+    });
+    if (existing && existing.status !== LicenseStatus.ACTIVE) {
+      logger.info('License is no longer active, not sending it again', { licenseId: existing.id });
+      return SUCCESS;
+    }
+
+    const license = existing ?? await upsertLicenseFromStripe({
       email,
       type: LicenseType.LIFETIME,
       stripeCustomerId,
       stripePaymentIntentId: paymentRef,
     });
+    const recipient = existing?.email ?? email;
     logger.info('License created', { licenseKey: license.licenseKey, licenseId: license.id });
 
-    logger.info('Sending license email', { email, licenseKey: license.licenseKey });
+    logger.info('Sending license email', { email: recipient, licenseKey: license.licenseKey });
 
     // MED-5 FIX: Check rate limit before sending
     if (await canSendLicenseEmail(license.id)) {
       const emailResult = await sendLicenseEmail({
-        email,
+        email: recipient,
         licenseKey: license.licenseKey,
         licenseId: license.id,
         requestId: eventId,
       });
 
       if (emailResult.success) {
-        logger.info('License email sent', { email, messageId: emailResult.messageId });
+        logger.info('License email sent', { email: recipient, messageId: emailResult.messageId });
         await recordLicenseEvent(license.id, 'email_sent', {
           messageId: emailResult.messageId,
-          email: email,
+          email: recipient,
         });
       } else {
-        logger.error('Failed to send license email', emailResult.error, { email });
+        logger.error('Failed to send license email', emailResult.error, { email: recipient });
         await recordLicenseEvent(license.id, 'email_failed', {
           error: emailResult.error instanceof Error ? emailResult.error.message : String(emailResult.error),
-          email: email,
+          email: recipient,
         });
         return retry('License email sending failed');
       }
     } else {
       // Log that email was skipped due to rate limit
       await recordLicenseEvent(license.id, 'email_skipped_rate_limit', {
-        email: email,
+        email: recipient,
         reason: `Rate limit: email already sent within ${EMAIL_RATE_LIMIT_MINUTES} minutes`,
       });
     }

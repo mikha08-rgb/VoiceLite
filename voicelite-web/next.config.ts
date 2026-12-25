@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
         destination: 'https://voicelite.app/:path*',
         permanent: true,
       },
+      { source: '/success.html', destination: '/checkout/success', permanent: true },
     ];
   },
 };

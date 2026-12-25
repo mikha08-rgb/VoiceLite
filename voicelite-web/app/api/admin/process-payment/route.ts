@@ -5,9 +5,7 @@ import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { upsertLicenseFromStripe, recordLicenseEvent } from '@/lib/licensing';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
 import { logger } from '@/lib/logger';
-
-// Same email format validation as the webhook route (CRITICAL-2 FIX there)
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+import { normalizeEmail } from '@/lib/email-address';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,16 +19,17 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { email, paymentIntentId, customerId } = body;
+    const { paymentIntentId, customerId } = body;
 
-    if (!email || !paymentIntentId) {
+    if (!body.email || !paymentIntentId) {
       return NextResponse.json(
         { error: 'Missing email or paymentIntentId' },
         { status: 400 }
       );
     }
 
-    if (typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+    const email = normalizeEmail(body.email);
+    if (!email) {
       return NextResponse.json(
         { error: 'Invalid email format' },
         { status: 400 }
