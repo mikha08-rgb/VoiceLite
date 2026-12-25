@@ -477,8 +477,8 @@ namespace VoiceLite.Services
                     Directory.CreateDirectory(directory);
                 }
 
-                // Write encrypted bytes to file
-                File.WriteAllBytes(_licenseFilePath, encryptedBytes);
+                // Never written in place: a power cut would leave half a license file
+                SafeFile.WriteAllBytes(_licenseFilePath, encryptedBytes);
 
                 ErrorLogger.LogMessage($"License key saved securely (encrypted with DPAPI, email={!string.IsNullOrEmpty(email)})");
             }
@@ -505,7 +505,7 @@ namespace VoiceLite.Services
                 // If encrypted license file exists, load it
                 if (File.Exists(_licenseFilePath))
                 {
-                    byte[] encryptedBytes = File.ReadAllBytes(_licenseFilePath);
+                    byte[] encryptedBytes = SafeFile.ReadAllBytes(_licenseFilePath);
                     byte[] plaintextBytes;
 
                     // HIGH-5 FIX: Try new entropy first, fall back to old (null) for migration
@@ -558,7 +558,7 @@ namespace VoiceLite.Services
                     {
                         try
                         {
-                            var settingsJson = File.ReadAllText(settingsPath);
+                            var settingsJson = SafeFile.ReadAllText(settingsPath);
                             var settings = JsonSerializer.Deserialize<Models.Settings>(settingsJson);
 
                             if (settings != null && !string.IsNullOrWhiteSpace(settings.LicenseKey))
@@ -574,7 +574,7 @@ namespace VoiceLite.Services
                                 {
                                     WriteIndented = true
                                 });
-                                File.WriteAllText(settingsPath, updatedJson);
+                                SafeFile.WriteAllText(settingsPath, updatedJson);
 
                                 ErrorLogger.LogMessage("License key migration complete - plaintext removed from settings");
                             }

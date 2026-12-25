@@ -55,6 +55,8 @@ namespace VoiceLite
         private readonly SemaphoreSlim saveSettingsSemaphore = new SemaphoreSlim(1, 1);
         // CancellationToken for settings save operations (cancelled on disposal)
         private readonly CancellationTokenSource settingsSaveCts = new CancellationTokenSource();
+        private readonly SettingsFile settingsFile = new SettingsFile(GetSettingsPath());
+        private int saveErrorShowing; // 1 while the "could not save" message is open
 
         // Pre-configured JSON serializer options (5-15ms savings per save)
         private static readonly JsonSerializerOptions _jsonSerializerOptions = new JsonSerializerOptions
@@ -120,14 +122,14 @@ namespace VoiceLite
             this.PreviewKeyDown += MainWindow_PreviewKeyDown;
         }
 
-        private string GetAppDataDirectory()
+        private static string GetAppDataDirectory()
         {
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "VoiceLite");
         }
 
-        private string GetSettingsPath()
+        private static string GetSettingsPath()
         {
             return Path.Combine(GetAppDataDirectory(), "settings.json");
         }
@@ -183,7 +185,7 @@ namespace VoiceLite
                             {
                                 int historyCount = migratedSettings.TranscriptionHistory.Count;
                                 migratedSettings.TranscriptionHistory.Clear();
-                                File.WriteAllText(settingsPath, JsonSerializer.Serialize(migratedSettings, new JsonSerializerOptions { WriteIndented = true }));
+                                SafeFile.WriteAllText(settingsPath, JsonSerializer.Serialize(migratedSettings, new JsonSerializerOptions { WriteIndented = true }));
                                 ErrorLogger.LogMessage($"🗑️ Cleared {historyCount} migrated transcriptions for privacy");
                             }
                         }
@@ -238,63 +240,26 @@ namespace VoiceLite
                     }
                 }
 
-                if (File.Exists(settingsPath))
+                settings = settingsFile.LoadOrDefault(out var loadFailure);
+                if (loadFailure != null)
                 {
-                    string json = File.ReadAllText(settingsPath);
-                    var loadedSettings = JsonSerializer.Deserialize<Settings>(json);
-                    var validatedSettings = SettingsValidator.ValidateAndRepair(loadedSettings);
-
-                    // Only use validated settings if repair succeeded
-                    // If validation fails, use defaults WITHOUT running cleanup (prevents data loss)
-                    if (validatedSettings != null)
-                    {
-                        settings = validatedSettings;
-                        ErrorLogger.LogMessage($"Settings loaded from: {settingsPath}");
-
-                        // MIGRATION 3: Upgrade Default UI preset to Compact (v1.0.38+) - ONE-TIME ONLY
-                        // UI Preset is now hardcoded to Compact - migration code removed
-
-                        // Verify transcription model exists
-                        ValidateTranscriptionModel();
-
-                        // Only cleanup history if we successfully loaded existing settings
-                        // DO NOT cleanup on default settings (prevents accidental data loss)
-                        CleanupOldHistoryItems();
-                    }
-                    else
-                    {
-                        ErrorLogger.LogMessage("Settings validation failed - attempting history recovery");
-
-                        // Preserve transcription history before resetting
-                        // Prevents permanent data loss when settings file is corrupted
-                        var preservedHistory = new List<TranscriptionHistoryItem>();
-                        try
-                        {
-                            if (loadedSettings?.TranscriptionHistory != null)
-                            {
-                                preservedHistory = loadedSettings.TranscriptionHistory.ToList();
-                                ErrorLogger.LogMessage($"Preserved {preservedHistory.Count} history items from corrupted settings");
-                            }
-                        }
-                        catch (Exception historyEx)
-                        {
-                            ErrorLogger.LogWarning($"Failed to preserve history: {historyEx.Message}");
-                        }
-
-                        settings = new Settings();
-                        settings.TranscriptionHistory = preservedHistory;
-                    }
+                    HandleUnloadableSettings(loadFailure);
                 }
                 else
                 {
-                    ErrorLogger.LogMessage("No existing settings found, using defaults");
+                    // Verify transcription model exists
+                    ValidateTranscriptionModel();
+
+                    // Only cleanup history if we successfully loaded existing settings
+                    // DO NOT cleanup on default settings (prevents accidental data loss)
+                    CleanupOldHistoryItems();
                 }
             }
             catch (Exception ex)
             {
+                // Everything above handles its own errors. The settings stay as they are: resetting
+                // them here would save defaults over a file that did load.
                 ErrorLogger.LogError("LoadSettings", ex);
-                MessageBox.Show($"Failed to load settings: {ex.Message}\n\nUsing default settings.", "Settings Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-                settings = new Settings();
             }
 
             // Rewrite legacy Whisper GGML model ids to the Parakeet canonical id.
@@ -307,6 +272,32 @@ namespace VoiceLite
 
             MinimizeCheckBox.IsChecked = settings.MinimizeToTray;
             UpdateConfigDisplay();
+        }
+
+        /// <summary>
+        /// settings.json exists but gave us only defaults. The file itself is already safe (see
+        /// SettingsFile); keep Pro if there is a license, and tell the user what happened.
+        /// </summary>
+        private void HandleUnloadableSettings(Exception failure)
+        {
+            ErrorLogger.LogError("LoadSettings", failure);
+            RestoreProAfterFailedLoad(settings, licenseService);
+
+            if (settingsFile.SavesBlocked)
+            {
+                MessageBox.Show(
+                    "VoiceLite could not open your settings file, so it started with default settings.\n\n" +
+                    "Your saved settings and history have not been changed. Changes you make now, and new history, will not be kept.\n\n" +
+                    "To get your settings back, exit VoiceLite from the tray icon (right-click > Exit) and start it again.",
+                    "Settings Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            MessageBox.Show(
+                "Your settings file is damaged, so VoiceLite started with default settings.\n\n" +
+                $"The damaged file was kept here:\n{settingsFile.DamagedCopyPath}",
+                "Settings Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            SaveSettings();
         }
 
         /// <summary>
@@ -377,64 +368,37 @@ namespace VoiceLite
             // a save firing while the dialog was open (Apply's own debounce, a dictation adding
             // history) overwrote the value Apply had just committed. settings is the source of truth.
 
-            // Use SemaphoreSlim instead of lock for async compatibility
-            // Use cancellation token to allow graceful shutdown
-            // ConfigureAwait(false) on every await in this method:
-            // the finally block's semaphore Release must not queue behind a busy/blocked
-            // dispatcher, or the exit-flush wait on this semaphore can never succeed
-            // against an in-flight save.
-            await saveSettingsSemaphore.WaitAsync(settingsSaveCts.Token).ConfigureAwait(false);
+            // Serialized and written on a background thread to avoid UI blocking.
+            await SettingsFile.SaveThenReportAsync(
+                saveSettingsSemaphore, WriteSettingsFile, ShowSaveError, settingsSaveCts.Token).ConfigureAwait(false);
+        }
+
+        // Callers hold saveSettingsSemaphore.
+        private void WriteSettingsFile()
+        {
+            EnsureAppDataDirectoryExists();
+
+            // Lock is held only during serialization to prevent concurrent modifications
+            var current = settings; // the field is replaced after a Settings save
+            string json;
+            lock (current.SyncRoot)
+            {
+                json = JsonSerializer.Serialize(current, _jsonSerializerOptions);
+            }
+
+            settingsFile.Save(json);
+        }
+
+        private void ShowSaveError(Exception ex)
+        {
+            ErrorLogger.LogError("SaveSettings", ex);
+
+            // Later saves go ahead while the message is open; if they fail too, one message is enough.
+            if (Interlocked.Exchange(ref saveErrorShowing, 1) != 0) return;
             try
             {
-                try
+                if (ex is UnauthorizedAccessException)
                 {
-                    // Ensure AppData directory exists
-                    EnsureAppDataDirectoryExists();
-
-                    string settingsPath = GetSettingsPath();
-
-                    // Serialize on background thread to avoid UI blocking
-                    // Use pre-configured JsonSerializerOptions with optimized buffer size
-                    // Lock is held only during serialization to prevent concurrent modifications
-                    string json = await Task.Run(() =>
-                    {
-                        lock (settings.SyncRoot)
-                        {
-                            return JsonSerializer.Serialize(settings, _jsonSerializerOptions);
-                        }
-                    }).ConfigureAwait(false);
-
-                    // Use async file I/O to prevent UI thread blocking (was 50ms)
-                    // Write to temp file first, then rename (rename is atomic on Windows)
-                    string tempPath = settingsPath + ".tmp";
-                    await File.WriteAllTextAsync(tempPath, json).ConfigureAwait(false);
-
-                    // Verify temp file is valid JSON before replacing original
-                    // Prevents data loss if app crashes during serialization
-                    try
-                    {
-                        var testLoad = JsonSerializer.Deserialize<Settings>(await File.ReadAllTextAsync(tempPath).ConfigureAwait(false));
-                        if (testLoad == null)
-                        {
-                            throw new InvalidDataException("Settings deserialized to null");
-                        }
-                    }
-                    catch (Exception validationEx)
-                    {
-                        // Delete corrupt temp file
-                        try { File.Delete(tempPath); } catch (Exception ex) { ErrorLogger.LogDebug($"Settings temp file cleanup failed: {ex.Message}"); }
-                        throw new InvalidOperationException("Settings save failed - temp file validation failed", validationEx);
-                    }
-
-                    // Use File.Move with overwrite to handle race conditions
-                    // Prevents "file already exists" error if another thread recreated the file
-                    File.Move(tempPath, settingsPath, overwrite: true);
-
-                    ErrorLogger.LogMessage($"Settings saved to: {settingsPath}");
-                }
-                catch (UnauthorizedAccessException ex)
-                {
-                    ErrorLogger.LogError("SaveSettings - Access Denied", ex);
                     MessageBox.Show(
                         $"Cannot save settings due to permission issues.\n\n" +
                         $"Try running VoiceLite as administrator or check folder permissions.\n\n" +
@@ -443,16 +407,14 @@ namespace VoiceLite
                         MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                 }
-                catch (Exception ex)
+                else
                 {
-                    ErrorLogger.LogError("SaveSettings", ex);
                     MessageBox.Show($"Failed to save settings: {ex.Message}", "Settings Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             finally
             {
-                // Always release semaphore, even on exception
-                saveSettingsSemaphore.Release();
+                Interlocked.Exchange(ref saveErrorShowing, 0);
             }
         }
 
@@ -1579,6 +1541,18 @@ namespace VoiceLite
             return needsSettingsSave;
         }
 
+        /// <summary>
+        /// The Pro flag lives in settings.json, which could not be loaded, so ask license.dat
+        /// instead. It proves as much as the flag plus the startup check above do: it is encrypted
+        /// for this Windows account, and written only after a key was activated here or when an old
+        /// settings.json with a plain-text key was upgraded. Only for a failed load: with readable
+        /// settings, a stored key never turns Pro on.
+        /// </summary>
+        internal static void RestoreProAfterFailedLoad(Settings settings, LicenseService? licenseService)
+        {
+            if (!string.IsNullOrWhiteSpace(licenseService?.GetStoredLicenseKey()))
+                settings.IsProLicense = true;
+        }
 
         // V1.0.56 Prevent deadlock on app close
         // Old approach: SaveSettingsInternalAsync().Wait() blocks UI thread for 5-30 seconds
@@ -1694,21 +1668,8 @@ namespace VoiceLite
             }
             try
             {
-                EnsureAppDataDirectoryExists();
-                string settingsPath = GetSettingsPath();
-
-                string json;
-                lock (settings.SyncRoot)
-                {
-                    json = JsonSerializer.Serialize(settings, _jsonSerializerOptions);
-                }
-
-                // Same atomic temp-write + rename pattern as SaveSettingsInternalAsync
-                string tempPath = settingsPath + ".tmp";
-                File.WriteAllText(tempPath, json);
-                File.Move(tempPath, settingsPath, overwrite: true);
-
-                ErrorLogger.LogMessage($"FlushSettingsOnExit: settings flushed to {settingsPath}");
+                WriteSettingsFile();
+                ErrorLogger.LogMessage("FlushSettingsOnExit: settings flushed");
             }
             catch (Exception ex)
             {
