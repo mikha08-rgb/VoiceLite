@@ -88,3 +88,58 @@ test('unusable addresses are still rejected with 400', async () => {
   }
   assert.deepEqual([stored, lookups, sentTo], [[], [], []]);
 });
+
+// Applies the same filter and order Postgres would.
+function seedLicenses(rows: Array<{ id: string; status: string; expiresAt?: Date; createdAt: number }>) {
+  db.license.findFirst = async ({ where }: any) => rows
+    .filter(row => row.status === (where.status ?? row.status))
+    .filter(row => !where.OR || where.OR.some((rule: any) =>
+      rule.expiresAt === null ? !row.expiresAt : !!row.expiresAt && row.expiresAt >= rule.expiresAt.gte))
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map(row => ({ ...row, licenseKey: `KEY-${row.id}`, email: where.email }))[0] ?? null;
+}
+
+test('retrieval sends the newest usable license, not a newer dead one', async () => {
+  const bodies: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(String(init!.body));
+    return Response.json({ id: 'email_test' });
+  };
+  seedLicenses([
+    { id: 'older', status: 'ACTIVE', createdAt: 1 },
+    { id: 'usable', status: 'ACTIVE', createdAt: 2 },
+    { id: 'lapsed', status: 'ACTIVE', expiresAt: new Date(0), createdAt: 3 },
+    { id: 'refunded', status: 'CANCELED', createdAt: 4 },
+  ]);
+
+  assert.equal((await POST(post('/api/licenses/retrieve', { email: 'buyer@example.com' }))).status, 200);
+  assert.equal(bodies.length, 1);
+  assert.match(bodies[0], /KEY-usable/);
+  assert.doesNotMatch(bodies[0], /KEY-(older|lapsed|refunded)/);
+});
+
+test('retrieval answers the same with a usable license, only dead ones, or none', async () => {
+  const answers: unknown[] = [];
+  for (const rows of [
+    [{ id: 'usable', status: 'ACTIVE', createdAt: 1 }],
+    [{ id: 'refunded', status: 'CANCELED', createdAt: 1 }, { id: 'ended', status: 'EXPIRED', createdAt: 2 }],
+    [],
+  ]) {
+    seedLicenses(rows);
+    const response = await POST(post('/api/licenses/retrieve', { email: 'buyer@example.com' }));
+    answers.push([response.status, await response.json()]);
+  }
+  assert.deepEqual(answers[1], answers[0]);
+  assert.deepEqual(answers[2], answers[0]);
+  assert.equal(sentTo.length, 1);
+});
+
+test('the fourth retrieval from one address within an hour gets a 429', async () => {
+  const statuses: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const request = post('/api/licenses/retrieve', { email: 'buyer@example.com' });
+    request.headers.set('x-real-ip', '10.9.9.9');
+    statuses.push((await POST(request)).status);
+  }
+  assert.deepEqual(statuses, [200, 200, 200, 429]);
+});

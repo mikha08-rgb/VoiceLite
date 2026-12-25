@@ -39,9 +39,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Find most recent license for this email
+    // Find the most recent license that still works (same rule as validate/route.ts).
+    // A canceled or expired key is not sent: it would only fail to activate.
     const license = await prisma.license.findFirst({
-      where: { email: normalizedEmail },
+      where: {
+        email: normalizedEmail,
+        status: 'ACTIVE',
+        OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }],
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -59,8 +64,8 @@ export async function POST(request: NextRequest) {
     const successMessage = 'If a license exists for this email, you will receive it shortly. Please check your spam folder.';
 
     if (!license) {
-      logger.info('License retrieval found no matching license', { requestId });
-      // Don't reveal that no license exists
+      logger.info('License retrieval found no usable license', { requestId });
+      // Don't reveal that no usable license exists
       return NextResponse.json({ success: true, message: successMessage });
     }
 

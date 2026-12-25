@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 import { logger } from '@/lib/logger';
+import { normalizeEmail } from '@/lib/email-address';
 
 // Lazy initialization of rate limiter to allow builds without env vars
 function getRateLimiter(): Ratelimit | null {
@@ -26,7 +27,7 @@ const feedbackSchema = z.object({
   type: z.enum(['BUG', 'FEATURE_REQUEST', 'GENERAL', 'QUESTION']),
   subject: z.string().min(5).max(200),
   message: z.string().min(10).max(5000),
-  email: z.string().email().optional().or(z.literal('')),
+  email: z.string().transform(normalizeEmail).pipe(z.string()).optional().or(z.literal('')),
   metadata: z.object({
     appVersion: z.string().max(50).optional(),
     osVersion: z.string().max(100).optional(),

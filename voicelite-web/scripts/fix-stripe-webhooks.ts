@@ -13,6 +13,7 @@ import Stripe from 'stripe';
 import { prisma } from '../lib/prisma';
 import { sendLicenseEmail } from '../lib/emails/license-email';
 import { upsertLicenseFromStripe, recordLicenseEvent } from '../lib/licensing';
+import { normalizeEmail } from '../lib/email-address';
 import { LicenseType } from '@prisma/client';
 
 function getStripeClient() {
@@ -68,11 +69,11 @@ async function fixMissingWebhooks(dryRun: boolean = true) {
     }> = [];
 
     for (const session of successfulSessions) {
-      const email = session.customer_email || (session.customer_details?.email);
+      const email = normalizeEmail(session.customer_email || session.customer_details?.email);
       const customerId = typeof session.customer === 'string' ? session.customer : session.customer?.id;
 
       if (!email || !customerId) {
-        console.log(`   ⚠️  Skipping session ${session.id} - missing email or customer ID`);
+        console.log(`   ⚠️  Skipping session ${session.id} - missing usable email or customer ID`);
         continue;
       }
 
