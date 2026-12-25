@@ -24,7 +24,7 @@ To change the hotkey, open the VoiceLite window and click **Settings** (or press
 
 ## Speech Engine
 
-VoiceLite v2.0 uses **Parakeet TDT 0.6B v3** (~488MB download), an NVIDIA transducer model that runs entirely on CPU via [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx). It outperforms Whisper Large v3 on the [HF Open ASR Leaderboard](https://huggingface.co/spaces/hf-audio/open_asr_leaderboard) (~6.3% WER) while running 2–3× faster, supports 25 European languages, and — unlike Whisper — won't hallucinate text from silence.
+VoiceLite v2.0 uses **Parakeet TDT 0.6B v3** (~488MB download), an NVIDIA transducer model that runs entirely on CPU via [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx). NVIDIA reports an average word error rate of about 6.3% on English benchmarks for the original model. VoiceLite uses a smaller int8 version. It recognizes 25 European languages, and accuracy varies by language.
 
 The model isn't bundled with the installer. On first launch, VoiceLite downloads it from GitHub Releases and extracts it to `%LocalAppData%\VoiceLite\models\parakeet-v3\`.
 
@@ -32,7 +32,7 @@ Settings also includes an opt-in **Translate to English** mode (Pro). It uses NV
 
 ## Features
 
-- Works in any Windows application
+- Works in most Windows apps (programs running as administrator do not accept text from VoiceLite unless it also runs as administrator)
 - Silero VAD preprocessing (trims silence before transcription)
 - Customizable hotkeys
 

@@ -8,7 +8,7 @@ If you discover a security vulnerability in VoiceLite, please report it responsi
 
 ### How to Report
 
-1. **Email**: Send details to `support@voicelite.app` with subject line: "SECURITY: [Brief Description]"
+1. **Email**: Send details to `basementhustlellc@gmail.com` with subject line: "SECURITY: [Brief Description]"
 2. **Include**:
    - Description of the vulnerability
    - Steps to reproduce
@@ -26,8 +26,8 @@ If you discover a security vulnerability in VoiceLite, please report it responsi
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2.1.x   | ✅ Yes (Latest)    |
-| 2.0.x   | ⚠️ Limited (please upgrade) |
+| 2.5.x   | ✅ Yes (Latest)    |
+| 2.0.x to 2.4.x | ⚠️ Limited (please upgrade) |
 | < 2.0   | ❌ No (Whisper-era builds, please upgrade) |
 
 ## Security Measures
@@ -35,7 +35,7 @@ If you discover a security vulnerability in VoiceLite, please report it responsi
 VoiceLite takes security seriously:
 
 ### Privacy
-- ✅ **100% Offline**: Your voice never leaves your computer
+- ✅ **Local speech recognition**: Your voice never leaves your computer. The app goes online for model downloads, update checks and license activation
 - ✅ **No Telemetry**: We don't collect usage data
 - ✅ **No Cloud**: All processing happens locally
 
