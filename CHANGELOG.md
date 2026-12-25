@@ -4,6 +4,20 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- **The first window is no longer blank.** It now says what to press, with your own hotkey and recording mode.
+- **No microphone at startup:** VoiceLite now keeps saying "No microphone found" until you plug one in, instead of "Ready". You do not need to restart it.
+- **License messages say what to do** when a key does not work, is already on 3 PCs, or cannot be checked right now.
+- Turning on Pro no longer asks for a restart, because none is needed. The Activate button no longer stays on "Checking…".
+- A text shortcut may now contain its own trigger, such as "John" to "John Smith".
+- You can reach the update link in the main window with the keyboard, and screen readers now name the license key box.
+
+### Changed
+- The first download window uses plainer words.
+- Settings has two new links: "Lost your key? Get it sent again" under Account, and "Get help" under About & updates.
+
 ## [2.5.5] - 2026-12-25
 
 ### Fixed
