@@ -1031,6 +1031,11 @@ namespace VoiceLite
                             DescribeAutoStop(dictation?.AutoStopAfter ?? DictationController.DefaultAutoStopAfter, ev.Message));
                         break;
 
+                    case DictationEventKind.MicrophoneLost:
+                        systemTrayManager?.ShowBalloonTip("Microphone stopped",
+                            ev.Message ?? "The microphone stopped working.");
+                        break;
+
                     case DictationEventKind.StuckRecovered:
                         StopElapsedTimer();
                         UpdateUIForCurrentMode();

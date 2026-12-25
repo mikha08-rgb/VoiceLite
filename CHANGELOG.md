@@ -11,6 +11,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - **No microphone at startup:** VoiceLite now keeps saying "No microphone found" until you plug one in, instead of "Ready". You do not need to restart it.
 - **License messages say what to do** when a key does not work, is already on 3 PCs, or cannot be checked right now.
 - Turning on Pro no longer asks for a restart, because none is needed. The Activate button no longer stays on "Checking…".
+- **If your microphone disconnects while you are talking, you keep what you said.** VoiceLite stops right away, types what it captured, and tells you the microphone stopped.
+- **Polish, Czech, Croatian, Slovenian, Swedish, Danish and Italian text no longer gets a capital "I" in the middle of a sentence.**
+- **VoiceLite no longer adds its own commas before "and", "but" and "or".** Custom Dictionary entries and Text Shortcuts such as "terms and conditions" now work in long sentences too.
+- Everyday words such as apple, windows and react are no longer capitalized as brand names.
+- The hotkey no longer repeats while you hold it, and keeps working when Windows corrects its clock.
 - A text shortcut may now contain its own trigger, such as "John" to "John Smith".
 - You can reach the update link in the main window with the keyboard, and screen readers now name the license key box.
 
