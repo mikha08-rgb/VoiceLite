@@ -240,6 +240,8 @@ namespace VoiceLite.Services
 
         // ---------------------------------------------------------------- transitions (lock held)
 
+        internal const string StartFailedMessage = "Failed to start recording";
+
         private void StartLocked()
         {
             if (recorder.IsRecording)
@@ -287,14 +289,14 @@ namespace VoiceLite.Services
                 {
                     ErrorLogger.LogWarning("StartRecording: recorder did not start, rolling back");
                     isRecording = false;
-                    Raise(DictationEventKind.RecordingFailed, message: "Failed to start recording");
+                    Raise(DictationEventKind.RecordingFailed, message: StartFailedMessage);
                 }
             }
             catch (Exception ex)
             {
                 ErrorLogger.LogError("StartRecording", ex);
                 isRecording = false;
-                Raise(DictationEventKind.RecordingFailed, message: "Failed to start recording");
+                Raise(DictationEventKind.RecordingFailed, message: StartFailedMessage);
             }
         }
 
