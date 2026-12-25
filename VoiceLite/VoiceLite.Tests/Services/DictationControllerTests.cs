@@ -181,6 +181,37 @@ namespace VoiceLite.Tests.Services
         }
 
         [Fact]
+        public void Debounce_CountsMillisecondsOnTheControllersOwnClock()
+        {
+            // It used DateTime.UtcNow: when Windows set the clock back (time sync), every press was
+            // ignored until the wall clock had caught up, so a toggle recording could not be stopped.
+            settings.Mode = RecordMode.Toggle;
+            var c = Create();
+            long now = 0; // right after boot: the very first press must count
+            c.Clock = () => now;
+
+            c.HotkeyPressed();
+            recorder.IsRecording.Should().BeTrue();
+
+            now += 249;
+            c.HotkeyPressed();
+            recorder.StopCalls.Should().Be(0, "still inside the debounce");
+
+            now += 1;
+            c.HotkeyPressed();
+            recorder.StopCalls.Should().Be(1, "250 ms after the first press");
+        }
+
+        [Fact]
+        public void Debounce_DefaultClock_IsTheMonotonicOne()
+        {
+            var c = Create();
+            long before = Environment.TickCount64;
+            long read = c.Clock();
+            read.Should().BeInRange(before, Environment.TickCount64);
+        }
+
+        [Fact]
         public async Task PressWhileTranscribing_IsRefusedWithBusy()
         {
             var tcs = new TaskCompletionSource<string>();

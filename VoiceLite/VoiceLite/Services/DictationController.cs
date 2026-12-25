@@ -104,10 +104,13 @@ namespace VoiceLite.Services
         private long activeSessionId;
         private long transcribingSinceTick;
         private IntPtr stopTargetWindow;    // set by StopLocked, read synchronously by TranscribeFileAsync
-        private DateTime lastHotkeyPressUtc = DateTime.MinValue;
+        private long? lastHotkeyPressTick;
         private Timer? autoStopTimer;
         private Timer? stuckTimer;
         private bool disposed;
+
+        /// <summary>Milliseconds, never set back: a clock correction must not swallow a hotkey press.</summary>
+        internal Func<long> Clock = () => Environment.TickCount64;
 
         public event EventHandler<DictationEvent>? Notice;
 
@@ -165,13 +168,13 @@ namespace VoiceLite.Services
         {
             try
             {
-                var now = DateTime.UtcNow;
-                if ((now - lastHotkeyPressUtc).TotalMilliseconds < TimingConstants.HotkeyDebounceMs)
+                long now = Clock();
+                if (now - lastHotkeyPressTick < TimingConstants.HotkeyDebounceMs) // false before the first press
                 {
                     ErrorLogger.LogWarning("Hotkey pressed: ignored (debounced - pressed again too quickly)");
                     return;
                 }
-                lastHotkeyPressUtc = now;
+                lastHotkeyPressTick = now;
 
                 lock (gate)
                 {
