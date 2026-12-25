@@ -13,7 +13,7 @@
                    Margin="0,0,0,15"/>
 
         <TextBlock Name="EngineDescriptionText"
-                   Text="Parakeet v3 is the in-process ASR engine. The model is downloaded on first launch and stored locally — nothing leaves your device during transcription."
+                   Text="VoiceLite needs a speech model to turn your voice into text. You download it once. After that it runs on your PC, and your voice never leaves it."
                    TextWrapping="Wrap"
                    Foreground="Gray"
                    FontSize="11"
@@ -78,7 +78,8 @@
                                     Grid.Row="0"
                                     Grid.Column="2"
                                     Content="{Binding ActionButtonText}"
-                                    Width="100"
+                                    MinWidth="100"
+                                    Padding="12,0"
                                     Height="30"
                                     Margin="10,0,0,0"
                                     VerticalAlignment="Center"
@@ -126,7 +127,7 @@
             <StackPanel>
                 <TextBlock Text="💡 Tip" FontWeight="SemiBold" Margin="0,0,0,5"/>
                 <TextBlock Name="TipText"
-                          Text="Select a model above to see details here."
+                          Text="Click Download and leave this window open. When it says the model is installed, click OK and VoiceLite opens."
                           TextWrapping="Wrap"
                           FontSize="11"
                           Foreground="#1E3A8A"/>

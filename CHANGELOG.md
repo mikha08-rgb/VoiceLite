@@ -14,6 +14,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - With Ctrl alone as the hotkey, VoiceLite no longer mistakes its own paste for you pressing the hotkey.
 - If another program briefly blocks the license file when VoiceLite starts, Pro stays active.
 - Translate to English (Pro) is faster on long recordings with little or no speech.
+- The setup screen shows its whole Download button and explains the download in plain words.
 
 ### Changed
 - If you used to click into the target window while VoiceLite was still working, press Ctrl+V there instead. If VoiceLite itself or the taskbar was in front when you stopped talking, it still types into the window you open next.
