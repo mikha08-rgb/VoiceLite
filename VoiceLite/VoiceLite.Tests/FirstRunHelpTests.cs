@@ -128,6 +128,11 @@ namespace VoiceLite.Tests
             MainWindow.DescribeHowToDictate("Ctrl + Alt + Space", mode).Should().Be(expected);
 
         [Fact]
+        public void HowToDictate_WithAutomaticPasteOff_SaysToPaste() =>
+            MainWindow.DescribeHowToDictate("F9", RecordMode.Toggle, autoPaste: false)
+                .Should().EndWith("Then press Ctrl+V to put your words there.");
+
+        [Fact]
         public void EmptyHistory_ShowsTheRealHotkeyAndMode_AndFollowsAChange() => RunOnSta(() =>
         {
             var settings = new Settings { Mode = RecordMode.Toggle, RecordHotkey = Key.Space, HotkeyModifiers = ModifierKeys.Control | ModifierKeys.Alt };
