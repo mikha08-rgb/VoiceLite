@@ -65,11 +65,35 @@ namespace VoiceLite.Tests.Services
             result.Should().StartWith("H");
         }
 
-        [Fact]
-        public void Process_CapitalizesStandaloneI()
+        // Every language goes through this class. "i" means "and" (or "in", "the") in many of them,
+        // and the model already writes the English "I" with a capital.
+        [Theory]
+        [InlineData("Kupiłem chleb i mleko.")]              // Polish
+        [InlineData("Koupil jsem chleba i mléko.")]         // Czech
+        [InlineData("Kupio sam kruh i mlijeko.")]           // Croatian
+        [InlineData("Rad imam kruh i mleko.")]              // Slovenian
+        [InlineData("Vi bor i Stockholm.")]                 // Swedish
+        [InlineData("Vi bor i København.")]                 // Danish
+        [InlineData("Ho visto i bambini.")]                 // Italian
+        [InlineData("Yesterday I went home.")]              // English, as the model writes it
+        public void Process_LeavesStandaloneIAsTheModelWroteIt(string text)
         {
-            var result = TextPostProcessor.Process("yesterday i went home");
-            result.Should().Contain(" I ");
+            TextPostProcessor.Process(text).Should().Be(text);
+        }
+
+        [Theory]
+        [InlineData("She ate an apple by the open windows.")]
+        [InlineData("How did they react to the angular shape?")]
+        [InlineData("The zoo has a python and an android.")]
+        [InlineData("We drank java and heard the birds twitter.")]
+        [InlineData("The amazon warrior drew her bow.")]
+        [InlineData("La vue est belle.")]                   // French: view
+        [InlineData("Le docker travaille au port.")]        // French: dock worker
+        [InlineData("Le api fanno il miele.")]              // Italian: bees
+        [InlineData("It runs on iOS and macOS.")]           // was turned into "Ios" and "Macos"
+        public void Process_LeavesOrdinaryWordsAndModelCasingAlone(string text)
+        {
+            TextPostProcessor.Process(text).Should().Be(text);
         }
 
         // NEW CONTRACT (2026-07-17): never lowercase what the model produced. The old
@@ -101,9 +125,12 @@ namespace VoiceLite.Tests.Services
         }
 
         [Theory]
-        [InlineData("i use github every day", "GitHub")]
-        [InlineData("running python tests", "Python")]
-        [InlineData("on windows ten", "Windows")]
+        [InlineData("we use github every day", "GitHub")]
+        [InlineData("ask google about it", "Google")]
+        [InlineData("the microsoft office suite", "Microsoft")]
+        [InlineData("a page on facebook today", "Facebook")]
+        [InlineData("a linux server", "Linux")]
+        [InlineData("a kubernetes cluster", "Kubernetes")]
         public void Process_CapitalizesTechProperNouns(string input, string expected)
         {
             var result = TextPostProcessor.Process(input);
@@ -116,8 +143,7 @@ namespace VoiceLite.Tests.Services
         [Theory]
         [InlineData("i love javascript", "JavaScript")]
         [InlineData("write typescript code", "TypeScript")]
-        [InlineData("the api returns json", "API")]
-        [InlineData("the api returns json", "JSON")]
+        [InlineData("the server returns json", "JSON")]
         [InlineData("run sql queries", "SQL")]
         [InlineData("voicelite is great", "VoiceLite")]
         [InlineData("we use .net for the desktop", ".NET")]
@@ -151,20 +177,16 @@ namespace VoiceLite.Tests.Services
             result.Should().Be("Hello world.");
         }
 
-        [Fact]
-        public void Process_AddsCommaBeforeAndInLongSentence()
+        // The model punctuates; commas are never added.
+        [Theory]
+        [InlineData("I went to the store and bought some bread for dinner.")]
+        [InlineData("You must accept the terms and conditions before you continue.")]
+        [InlineData("Il a marqué le but et le joueur en or a gagné la coupe.")] // French: goal, gold
+        [InlineData("Il a marqué un beau but dans la deuxième mi-temps.")]
+        [InlineData("Elle porte une bague en or depuis son mariage.")]
+        public void Process_NeverAddsCommas(string text)
         {
-            // Sentence > 30 chars triggers comma insertion before coordinating conjunctions
-            var result = TextPostProcessor.Process("I went to the store and bought some bread for dinner");
-            result.Should().Contain(", and ");
-        }
-
-        [Fact]
-        public void Process_DoesNotAddCommaInShortSentence()
-        {
-            // Short sentence (< 30 chars) shouldn't get extra commas
-            var result = TextPostProcessor.Process("you and me");
-            result.Should().NotContain(", and ");
+            TextPostProcessor.Process(text).Should().Be(text);
         }
 
         [Fact]
