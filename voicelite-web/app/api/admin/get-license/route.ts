@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
 import { normalizeEmail } from '@/lib/email-address';
+import { usableLicensesOf } from '@/lib/licensing';
 
 // Temporary admin endpoint to get license by email
 export async function POST(request: NextRequest) {
@@ -22,7 +23,12 @@ export async function POST(request: NextRequest) {
     // Find the license. Storage lowercases emails (upsertLicenseFromStripe), so
     // the lookup must too - a case-mismatched query returned false 404s, which
     // led operators to mint duplicate licenses.
+    // Prefer a license that works; fall back to a canceled or expired one so the
+    // operator still sees that it exists.
     const license = await prisma.license.findFirst({
+      where: usableLicensesOf(email),
+      orderBy: { createdAt: 'desc' },
+    }) ?? await prisma.license.findFirst({
       where: { email: email.toLowerCase() },
       orderBy: { createdAt: 'desc' },
     });
