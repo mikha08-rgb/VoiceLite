@@ -2,9 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
-
-// Same email format validation as the webhook route (CRITICAL-2 FIX there)
-const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+import { normalizeEmail } from '@/lib/email-address';
 
 // Temporary admin endpoint to get license by email
 export async function POST(request: NextRequest) {
@@ -14,9 +12,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { email, sendEmail } = await request.json();
+    const { email: rawEmail, sendEmail } = await request.json();
+    const email = normalizeEmail(rawEmail);
 
-    if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+    if (!email) {
       return NextResponse.json({ error: 'Valid email required' }, { status: 400 });
     }
 
@@ -24,7 +23,7 @@ export async function POST(request: NextRequest) {
     // the lookup must too - a case-mismatched query returned false 404s, which
     // led operators to mint duplicate licenses.
     const license = await prisma.license.findFirst({
-      where: { email: email.trim().toLowerCase() },
+      where: { email: email.toLowerCase() },
       orderBy: { createdAt: 'desc' },
     });
 

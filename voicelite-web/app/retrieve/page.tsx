@@ -48,7 +48,8 @@ export default function RetrieveLicensePage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
+          // noValidate: browsers reject accented letters before the "@"; the API validates.
+          <form onSubmit={handleSubmit} noValidate>
             <h1>Lost your license?</h1>
             <p>Enter the email you used to buy VoiceLite Pro and we&apos;ll send your key again.</p>
             <label htmlFor="email">Email</label>

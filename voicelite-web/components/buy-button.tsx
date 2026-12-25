@@ -1,9 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export function BuyButton() {
   const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
+
+  // Back from Stripe can restore this page from the back/forward cache with its old state.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setState('idle');
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
 
   const buy = async () => {
     setState('loading');

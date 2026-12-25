@@ -62,11 +62,10 @@ In Vercel Dashboard → Settings → Domains, add your domain.
 │   ├── api/
 │   │   ├── checkout/     # Stripe checkout endpoint
 │   │   └── webhook/      # Stripe webhook handler
-├── lib/
-│   ├── licenses.ts       # License storage (JSON file)
-│   └── email.ts          # Email sending with Resend
-├── public/
-│   └── success.html      # Payment success page
+│   └── checkout/         # Payment success and cancel pages
+└── lib/
+    ├── licenses.ts       # License storage (JSON file)
+    └── email.ts          # Email sending with Resend
 ```
 
 ## Testing Payments
