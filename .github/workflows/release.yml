@@ -156,6 +156,22 @@ jobs:
         }
         Write-Host "✓ VoiceLite.dll assembly version: $actual" -ForegroundColor Green
 
+    - name: Verify speech library has no GPL text-to-speech code
+      shell: pwsh
+      run: |
+        # The NuGet build of sherpa-onnx contains espeak-ng (GPL-3.0). VoiceLite.csproj swaps in the no-TTS build.
+        $publish = "VoiceLite/VoiceLite/bin/Release/net8.0-windows/win-x64/publish"
+        $dlls = @(Get-ChildItem $publish -Recurse -Filter "sherpa-onnx-c-api.dll")
+        if ($dlls.Count -ne 1) {
+          Write-Host "ERROR: expected exactly one sherpa-onnx-c-api.dll, found $($dlls.Count)" -ForegroundColor Red
+          exit 1
+        }
+        $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($dlls[0].FullName))
+        if ($text -match "espeak_ng|espeak-ng") {
+          Write-Host "ERROR: sherpa-onnx-c-api.dll contains espeak-ng" -ForegroundColor Red
+          exit 1
+        }
+
     - name: Copy Silero VAD to publish directory
       shell: pwsh
       run: |

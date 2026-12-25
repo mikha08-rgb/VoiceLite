@@ -202,6 +202,68 @@ namespace VoiceLite.Tests.Services
             act.Should().NotThrow("migration is best-effort and must never crash startup");
         }
 
+        // v2.5.5: license.dat locked by another program (virus scanner, backup) at startup.
+        [Fact]
+        public void LicenseFileLockedAtStartup_KeepsProAndTouchesNothing()
+        {
+            SeedDpapiLicense("PRO-KEY-12345", "pro@example.com");
+            WriteSettingsFile(new Settings { IsProLicense = true });
+            var licenseBytes = File.ReadAllBytes(LicenseDatPath);
+            var settingsBytes = File.ReadAllBytes(SettingsPath);
+
+            using (new FileStream(LicenseDatPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var (service, settings, needsSave) = ColdStart();
+                using (service)
+                {
+                    service.LicenseFileUnreadable.Should().BeTrue();
+                    service.GetStoredLicenseKey().Should().BeEmpty("precondition: the file really was unreadable");
+                    settings.IsProLicense.Should().BeTrue("an unreadable file is not a missing license");
+                    needsSave.Should().BeFalse();
+                }
+            }
+
+            File.ReadAllBytes(LicenseDatPath).Should().Equal(licenseBytes);
+            File.ReadAllBytes(SettingsPath).Should().Equal(settingsBytes);
+
+            var (next, nextSettings, _) = ColdStart();
+            using (next)
+            {
+                next.LicenseFileUnreadable.Should().BeFalse();
+                next.GetStoredLicenseKey().Should().Be("PRO-KEY-12345", "the next start reads it again");
+                nextSettings.IsProLicense.Should().BeTrue();
+            }
+        }
+
+        [Fact]
+        public void LicenseFileLockedAtStartup_DoesNotTurnAFreeUserIntoPro()
+        {
+            SeedDpapiLicense("SOME-KEY");
+            WriteSettingsFile(new Settings { IsProLicense = false });
+
+            using (new FileStream(LicenseDatPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                var (service, settings, _) = ColdStart();
+                using (service) settings.IsProLicense.Should().BeFalse();
+            }
+        }
+
+        // A junk license.dat is readable, it just is not a license: it must not back a hand-edited flag.
+        [Fact]
+        public void JunkLicenseFile_DoesNotKeepAnEditedProFlag()
+        {
+            File.WriteAllText(LicenseDatPath, "not a license");
+            WriteSettingsFile(new Settings { IsProLicense = true });
+
+            var (service, settings, needsSave) = ColdStart();
+            using (service)
+            {
+                service.LicenseFileUnreadable.Should().BeFalse();
+                settings.IsProLicense.Should().BeFalse();
+                needsSave.Should().BeTrue();
+            }
+        }
+
         // Tamper detection must still work after the fix: Pro flag with NO backing DPAPI
         // license (and no plaintext key to migrate) is reset to Free and saved.
         [Fact]

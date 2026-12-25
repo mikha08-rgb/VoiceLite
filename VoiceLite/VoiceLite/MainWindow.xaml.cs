@@ -533,7 +533,8 @@ namespace VoiceLite
                 // through the dispatcher so the recorder is always driven from the UI thread.
                 dictation = new DictationController(audioRecorder, transcriptionService, () => settings,
                     invoke: a => Dispatcher.InvokeAsync(a),
-                    prepareRecorder: ApplySelectedMicrophone);
+                    prepareRecorder: ApplySelectedMicrophone,
+                    captureTargetWindow: TextInjector.CaptureTargetWindow);
                 dictation.Notice += OnDictationNotice;
 
                 // Reads the settings FIELD on every notice: the instance is replaced after a Settings save.
@@ -976,7 +977,7 @@ namespace VoiceLite
                         break;
 
                     case DictationEventKind.TranscriptionCompleted:
-                        DeliverTranscription(ev.Text ?? string.Empty);
+                        DeliverTranscription(ev.Text ?? string.Empty, ev.TargetWindow);
                         break;
 
                     case DictationEventKind.NoSpeech:
@@ -999,8 +1000,9 @@ namespace VoiceLite
 
                     case DictationEventKind.TranscriptionFailed:
                         UpdateTranscriptionText(ev.Message ?? "Transcription error", Brushes.Red);
-                        UpdateStatus("Error", Brushes.Red);
-                        ResetToReadyLater();
+                        // Stays until the next dictation, like RecordingFailed: the text is lost and
+                        // this line is the only place that says why.
+                        UpdateStatus(ev.Message ?? "Transcription error", Brushes.Red);
                         break;
 
                     case DictationEventKind.AutoStopped:
@@ -1012,9 +1014,9 @@ namespace VoiceLite
 
                     case DictationEventKind.StuckRecovered:
                         StopElapsedTimer();
-                        UpdateTranscriptionText("(Timeout - recovered)", Brushes.Gray);
-                        UpdateStatus("Ready", new SolidColorBrush(StatusColors.Ready));
                         UpdateUIForCurrentMode();
+                        UpdateTranscriptionText(ev.Message ?? "Transcription error", Brushes.Red);
+                        UpdateStatus(ev.Message ?? "Transcription error", Brushes.Red); // stays, see TranscriptionFailed
                         break;
 
                     case DictationEventKind.Fault:
@@ -1030,7 +1032,7 @@ namespace VoiceLite
         }
 
         /// <summary>Show, remember, and paste (or copy) a finished transcription.</summary>
-        private void DeliverTranscription(string transcription)
+        private void DeliverTranscription(string transcription, IntPtr targetWindow)
         {
             TranscriptionText.Text = transcription;
             TranscriptionText.Foreground = Brushes.Black;
@@ -1038,7 +1040,7 @@ namespace VoiceLite
 
             var processedText = customShortcutService?.ProcessShortcuts(transcription) ?? transcription;
 
-            historyService?.AddToHistory(new TranscriptionHistoryItem
+            var historyItem = new TranscriptionHistoryItem
             {
                 Text = processedText,          // what the user sees
                 OriginalText = transcription,  // raw engine output, for re-injection
@@ -1046,21 +1048,17 @@ namespace VoiceLite
                 ModelUsed = transcriptionService?.EffectiveTranslateToEnglish == true
                     ? TranslationModelResolverService.ModelId
                     : settings.TranscriptionModel
-            });
+            };
+            historyService?.AddToHistory(historyItem);
             _ = UpdateHistoryUI();
             _ = Task.Run(() => SaveSettingsAsync());
 
             if (settings.AutoPaste)
             {
-                try
-                {
-                    textInjector?.InjectText(processedText);
-                }
-                catch (Exception ex)
-                {
-                    ErrorLogger.LogError("Text injection failed", ex);
-                    UpdateStatus("Paste failed - copy text from history", Brushes.Red);
-                }
+                // Read now: settings may be replaced while the paste waits for held keys.
+                bool inHistory = historyService != null && settings.EnableHistory && historyItem.Text == processedText;
+                PasteTranscription(processedText, targetWindow, KeyInterop.VirtualKeyFromKey(settings.RecordHotkey), inHistory);
+                return;
             }
             else
             {
@@ -1079,6 +1077,37 @@ namespace VoiceLite
 
             ResetToReadyLater(TimingConstants.TranscriptionTextResetDelayMs);
         }
+
+        /// <summary>Types the text, or leaves it on the clipboard and says so. async void: must catch everything.</summary>
+        private async void PasteTranscription(string text, IntPtr targetWindow, int hotkeyVirtualKey, bool inHistory)
+        {
+            // The user may start the next dictation while this one waits for held keys; its status wins.
+            var thisDictation = dictation?.RecordingStartedAt;
+            bool StillCurrent() => dictation?.RecordingStartedAt == thisDictation;
+
+            int resetDelayMs = TimingConstants.TranscriptionTextResetDelayMs;
+            try
+            {
+                if (textInjector != null && !await textInjector.TryInjectTextAsync(text, targetWindow, hotkeyVirtualKey))
+                {
+                    TextInjector.CopyToClipboardForManualPaste(text);
+                    resetDelayMs = TextInjector.CLIPBOARD_MANUAL_PASTE_HOLD_MS;
+                    if (StillCurrent()) UpdateStatus("Text not typed - press Ctrl+V within 30 seconds", Brushes.Orange);
+                    systemTrayManager?.ShowBalloonTip("Text not typed", DescribeNotTyped(inHistory));
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLogger.LogError("Text injection failed", ex);
+                if (StillCurrent()) UpdateStatus("Paste failed - copy text from history", Brushes.Red);
+            }
+
+            if (StillCurrent()) ResetToReadyLater(resetDelayMs);
+        }
+
+        /// <summary><paramref name="inHistory"/>: the full text is in the history list (not when history is off or the text was cut).</summary>
+        internal static string DescribeNotTyped(bool inHistory)
+            => "It is on the clipboard: press Ctrl+V within 30 seconds" + (inHistory ? ", or copy it from the history in VoiceLite." : ".");
 
         private void StartElapsedTimer()
         {
@@ -1465,6 +1494,13 @@ namespace VoiceLite
             {
                 // Without the service we cannot know the real license state - touch nothing.
                 ErrorLogger.LogWarning("Startup entitlement check skipped - LicenseService not constructed");
+                return false;
+            }
+
+            if (licenseService.LicenseFileUnreadable)
+            {
+                // Same reasoning: the license is there, only not readable right now. The next start decides.
+                ErrorLogger.LogWarning("Startup entitlement check skipped - license.dat exists but could not be read");
                 return false;
             }
 

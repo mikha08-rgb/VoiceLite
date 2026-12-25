@@ -84,6 +84,13 @@ namespace VoiceLite.Services
             get { lock (disposalCoordinationLock) { return recognizerDisposalDeferred; } }
         }
 
+        // The slow native load only (warm-up included); lets the dictation watchdog tell a slow
+        // first load from a decode that is really stuck.
+        private volatile bool isLoadingModel = false;
+        private long modelLoadEndedTick;
+        public long ModelLoadingUntilTick =>
+            isLoadingModel ? Environment.TickCount64 : Interlocked.Read(ref modelLoadEndedTick);
+
         public bool IsProcessing => isProcessing;
         public event EventHandler<Exception>? TranscriptionError;
 
@@ -283,7 +290,16 @@ namespace VoiceLite.Services
                     ErrorLogger.LogMessage($"Loading Parakeet model: dir={modelDir}, decoding={config.DecodingMethod}, beam={config.MaxActivePaths}");
                 }
 
-                recognizer = new OfflineRecognizer(config);
+                isLoadingModel = true;
+                try
+                {
+                    recognizer = new OfflineRecognizer(config);
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref modelLoadEndedTick, Environment.TickCount64);
+                    isLoadingModel = false;
+                }
                 currentModelDir = modelDir;
                 currentPreset = preset;
                 currentTranslationMode = translateToEnglish;

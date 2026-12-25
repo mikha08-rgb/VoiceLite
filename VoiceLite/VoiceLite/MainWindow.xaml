@@ -31,7 +31,15 @@
         </Grid.RowDefinitions>
 
         <!-- Title bar with hotkey and status -->
-        <Grid Grid.Row="0" Margin="0,0,0,10">
+        <Grid x:Name="TitleBar" Grid.Row="0" Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>   <!-- Update banner: own line, so it never meets a long status -->
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                 <TextBlock Text="VoiceLite"
                           FontSize="15" FontWeight="SemiBold"
@@ -45,21 +53,24 @@
                           Text="Ctrl+Alt+Space"
                           FontSize="13"
                           Foreground="#7A7A7A"/>
-                <TextBlock x:Name="UpdateBanner"
-                          Visibility="Collapsed"
-                          Margin="12,0,0,0"
-                          FontSize="13"
-                          Foreground="#2F6FDE"
-                          TextDecorations="Underline"
-                          Cursor="Hand"
-                          ToolTip="Click to download and install the new version"
-                          MouseLeftButtonUp="UpdateBanner_Click"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" DataContext="{Binding StatusViewModel}">
+            <TextBlock x:Name="UpdateBanner"
+                      Grid.Row="1" Grid.ColumnSpan="2"
+                      Visibility="Collapsed"
+                      HorizontalAlignment="Left"
+                      Margin="0,4,0,0"
+                      FontSize="13"
+                      Foreground="#2F6FDE"
+                      TextDecorations="Underline"
+                      Cursor="Hand"
+                      ToolTip="Click to download and install the new version"
+                      MouseLeftButtonUp="UpdateBanner_Click"/>
+            <DockPanel Grid.Column="1" Margin="12,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" DataContext="{Binding StatusViewModel}">
                 <Ellipse x:Name="StatusIndicator" Width="8" Height="8" Fill="{Binding StatusIndicatorFill}" Opacity="{Binding StatusIndicatorOpacity}" Margin="0,0,5,0"/>
                 <TextBlock x:Name="StatusText" Text="{Binding StatusText}"
-                          Foreground="{Binding StatusTextColor}" FontWeight="Normal" FontSize="12"/>
-            </StackPanel>
+                          Foreground="{Binding StatusTextColor}" FontWeight="Normal" FontSize="12"
+                          TextWrapping="Wrap"/>
+            </DockPanel>
         </Grid>
 
         <!-- Hidden UI elements used for state storage (not displayed but referenced in MainWindow.xaml.cs) -->

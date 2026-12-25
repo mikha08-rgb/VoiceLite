@@ -47,3 +47,6 @@ settings.json
 *~
 # Checked-in test fixture audio (deliberate exception to *.wav)
 !VoiceLite.Tests/TestData/*.wav
+
+# Speech library without text-to-speech, shipped in place of the NuGet one (see VoiceLite.csproj)
+!VoiceLite/native/sherpa-onnx-c-api.dll

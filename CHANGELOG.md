@@ -4,6 +4,21 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.5.5] - 2026-12-25
+
+### Fixed
+- **Holding the hotkey for a very long time no longer loses the recording.** Hold to talk now stops by itself after 5 minutes and transcribes what you said, as toggle mode already did.
+- **Your text no longer lands in the wrong window.** If you switch to another window while VoiceLite is working, it does not type there. The text stays on the clipboard for 30 seconds and a notification tells you to press Ctrl+V. The same happens if you are still holding down keys such as Ctrl or Alt.
+- **A failed dictation now says why.** The status line shows a short plain message instead of "Error" or "Ready", and it stays until your next dictation.
+- A slow first start no longer makes VoiceLite give up on your first dictation.
+- With Ctrl alone as the hotkey, VoiceLite no longer mistakes its own paste for you pressing the hotkey.
+- If another program briefly blocks the license file when VoiceLite starts, Pro stays active.
+- Translate to English (Pro) is faster on long recordings with little or no speech.
+
+### Changed
+- If you used to click into the target window while VoiceLite was still working, press Ctrl+V there instead. If VoiceLite itself or the taskbar was in front when you stopped talking, it still types into the window you open next.
+- The bundled speech library no longer contains a text-to-speech part that VoiceLite never used.
+
 ## [2.5.4] - 2026-12-23
 
 ### Fixed

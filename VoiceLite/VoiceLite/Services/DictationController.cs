@@ -27,6 +27,12 @@ namespace VoiceLite.Services
         void ExpireDictationSessions();
         bool IsDictationSessionCurrent(long sessionId);
         Task<string> TranscribeAsync(string audioFilePath);
+
+        /// <summary>
+        /// Environment.TickCount64 up to which the speech model was loading ("now" while a load is
+        /// running, 0 if none ran). The watchdog does not count that time as being stuck.
+        /// </summary>
+        long ModelLoadingUntilTick { get; }
     }
 
     public enum DictationState { Idle, Recording, Transcribing }
@@ -42,8 +48,8 @@ namespace VoiceLite.Services
         TranscriptionCompleted, // Text is non-empty
         NoSpeech,               // MicName / MicSilent describe the device
         TranscriptionFailed,    // Message is user-facing
-        AutoStopped,            // toggle recording hit the hot-mic limit (RecordingStopped already sent); Message set when the audio was lost
-        StuckRecovered,         // transcription watchdog fired; state was force-reset
+        AutoStopped,            // recording hit the hot-mic limit (RecordingStopped already sent); Message set when the audio was lost
+        StuckRecovered,         // transcription watchdog fired; state was force-reset. Message is user-facing
         Fault                   // unexpected exception in a hotkey path; Message for the user
     }
 
@@ -52,6 +58,8 @@ namespace VoiceLite.Services
         public DictationEventKind Kind { get; init; }
         public string? Text { get; init; }
         public string? Message { get; init; }
+        /// <summary>TranscriptionCompleted: the window that was in front when the recording stopped.</summary>
+        public IntPtr TargetWindow { get; init; }
         public string? MicName { get; init; }
         public bool MicSilent { get; init; }
     }
@@ -72,6 +80,9 @@ namespace VoiceLite.Services
     {
         public static readonly TimeSpan DefaultAutoStopAfter = TimeSpan.FromMinutes(5);
         public static readonly TimeSpan DefaultStuckAfter = TimeSpan.FromSeconds(120);
+        // A model load has no timeout of its own, so a load that hangs must still end somewhere.
+        public static readonly TimeSpan DefaultMaxModelLoad = TimeSpan.FromMinutes(5);
+        internal const string StuckMessage = "Took too long, nothing was typed - please try again";
 
         private readonly IDictationRecorder recorder;
         private readonly IDictationTranscriber transcriber;
@@ -79,6 +90,8 @@ namespace VoiceLite.Services
         private readonly Action<Action> invoke;
         private readonly TimeSpan autoStopAfter;
         private readonly TimeSpan stuckAfter;
+        private readonly TimeSpan maxModelLoad;
+        private readonly Func<IntPtr>? captureTargetWindow;
         private readonly Action<Settings>? prepareRecorder;
 
         private readonly object gate = new();
@@ -89,6 +102,8 @@ namespace VoiceLite.Services
         private volatile bool stopOutcomeSeen; // the recorder answered StopRecording with audio or an error
         private volatile bool stopAudioReady;  // ...and the answer was audio (AudioFileReady), not an error
         private long activeSessionId;
+        private long transcribingSinceTick;
+        private IntPtr stopTargetWindow;    // set by StopLocked, read synchronously by TranscribeFileAsync
         private DateTime lastHotkeyPressUtc = DateTime.MinValue;
         private Timer? autoStopTimer;
         private Timer? stuckTimer;
@@ -98,7 +113,7 @@ namespace VoiceLite.Services
 
         public DateTime RecordingStartedAt { get; private set; }
 
-        /// <summary>The toggle-mode hot-mic limit in use. Lock-free: readonly field, safe from Notice handlers.</summary>
+        /// <summary>The hot-mic limit in use (both record modes). Lock-free: readonly field, safe from Notice handlers.</summary>
         public TimeSpan AutoStopAfter => autoStopAfter;
 
         public bool IsRecording { get { lock (gate) return isRecording; } }
@@ -124,7 +139,9 @@ namespace VoiceLite.Services
             Action<Action>? invoke = null,
             TimeSpan? autoStopAfter = null,
             TimeSpan? stuckAfter = null,
-            Action<Settings>? prepareRecorder = null)
+            Action<Settings>? prepareRecorder = null,
+            Func<IntPtr>? captureTargetWindow = null,
+            TimeSpan? maxModelLoad = null)
         {
             this.recorder = recorder ?? throw new ArgumentNullException(nameof(recorder));
             this.transcriber = transcriber ?? throw new ArgumentNullException(nameof(transcriber));
@@ -133,6 +150,8 @@ namespace VoiceLite.Services
             this.autoStopAfter = autoStopAfter ?? DefaultAutoStopAfter;
             this.stuckAfter = stuckAfter ?? DefaultStuckAfter;
             this.prepareRecorder = prepareRecorder;
+            this.captureTargetWindow = captureTargetWindow;
+            this.maxModelLoad = maxModelLoad ?? DefaultMaxModelLoad;
 
             recorder.AudioFileReady += OnAudioFileReady;
             recorder.RecordingError += OnRecordingError;
@@ -260,7 +279,9 @@ namespace VoiceLite.Services
                 recorder.StartRecording();
                 if (recorder.IsRecording)
                 {
-                    if (Mode == RecordMode.Toggle) StartAutoStopTimer();
+                    // Both modes: a held (or stuck) key must not record past what the recognizer
+                    // accepts (it fails at about 400 s, and the whole recording is lost).
+                    StartAutoStopTimer();
                 }
                 else
                 {
@@ -294,6 +315,7 @@ namespace VoiceLite.Services
             // discard flag must be set first, and the Stopped/Cancelled notice goes out before
             // any transcription result can.
             discardNextAudio = cancel;
+            stopTargetWindow = captureTargetWindow?.Invoke() ?? IntPtr.Zero;
             Raise(cancel ? DictationEventKind.RecordingCancelled : DictationEventKind.RecordingStopped);
 
             bool recorderWasRecording = recorder.IsRecording;
@@ -382,6 +404,7 @@ namespace VoiceLite.Services
                 }
                 isTranscribing = true;
             }
+            var targetWindow = stopTargetWindow; // before the first await: still inside StopRecording()
             StartStuckTimer();
 
             // The native decode cannot be cancelled. Binding this dictation to a session id
@@ -406,7 +429,12 @@ namespace VoiceLite.Services
 
                 if (!string.IsNullOrWhiteSpace(text))
                 {
-                    Raise(DictationEventKind.TranscriptionCompleted, text: text);
+                    Raise(new DictationEvent
+                    {
+                        Kind = DictationEventKind.TranscriptionCompleted,
+                        Text = text,
+                        TargetWindow = targetWindow,
+                    });
                 }
                 else
                 {
@@ -454,14 +482,19 @@ namespace VoiceLite.Services
 
         private string DescribeTranscriptionError(Exception ex)
         {
-            // Actionable messages stay verbatim: a missing model tells the user to download it,
-            // a timeout suggests the Speed preset. Everything else is a generic error.
-            bool actionable =
-                ex is TimeoutException ||
-                (ex is FileNotFoundException or DirectoryNotFoundException or InvalidOperationException
-                    && ex.Message.Contains("model", StringComparison.OrdinalIgnoreCase));
-            if (actionable) return ex.Message;
-            return transcriber.EffectiveTranslateToEnglish ? "Translation error" : "Transcription error";
+            // This goes on the status line, so it has to be short. The full exception text (paths,
+            // paragraphs) is in the log: the caller has already written it.
+            bool translating = transcriber.EffectiveTranslateToEnglish;
+            if (ex is TimeoutException) // raised by the decode only, so the length really is the cause
+                return "Took too long, nothing was typed - try a shorter recording";
+            if (ex is FileNotFoundException or DirectoryNotFoundException
+                && ex.Message.Contains("model", StringComparison.OrdinalIgnoreCase))
+            {
+                return translating
+                    ? "Translation model missing - install it in Settings"
+                    : "Speech model missing - exit VoiceLite and start it again";
+            }
+            return translating ? "Translation error" : "Transcription error";
         }
 
         // ---------------------------------------------------------------- timers
@@ -486,7 +519,7 @@ namespace VoiceLite.Services
             {
                 if (isRecording)
                 {
-                    ErrorLogger.LogWarning($"Toggle recording hit the {autoStopAfter.TotalMinutes:0}-minute hot-mic limit - stopping and transcribing");
+                    ErrorLogger.LogWarning($"Recording hit the {autoStopAfter.TotalMinutes:0}-minute hot-mic limit - stopping and transcribing");
                     audioKept = StopLocked(cancel: false);
                 }
             }
@@ -498,8 +531,26 @@ namespace VoiceLite.Services
 
         private void StartStuckTimer()
         {
+            Interlocked.Exchange(ref transcribingSinceTick, Environment.TickCount64);
+            ArmStuckTimer(stuckAfter);
+        }
+
+        private void ArmStuckTimer(TimeSpan delay)
+        {
             StopStuckTimer();
-            stuckTimer = new Timer(_ => invoke(OnStuck), null, stuckAfter, Timeout.InfiniteTimeSpan);
+            stuckTimer = new Timer(_ => invoke(OnStuck), null, delay, Timeout.InfiniteTimeSpan);
+        }
+
+        /// <summary>Time left before this transcription counts as stuck; a model load restarts the clock, up to a limit.</summary>
+        private TimeSpan TimeUntilStuck()
+        {
+            long now = Environment.TickCount64;
+            long since = Interlocked.Read(ref transcribingSinceTick);
+            long workingSince = Math.Max(since, transcriber.ModelLoadingUntilTick);
+            double left = Math.Min(
+                stuckAfter.TotalMilliseconds - (now - workingSince),
+                (stuckAfter + maxModelLoad).TotalMilliseconds - (now - since));
+            return TimeSpan.FromMilliseconds(left);
         }
 
         private void StopStuckTimer()
@@ -516,6 +567,12 @@ namespace VoiceLite.Services
             {
                 wasTranscribing = isTranscribing;
                 if (!wasTranscribing) return;
+                var left = TimeUntilStuck();
+                if (left > TimeSpan.Zero)
+                {
+                    ArmStuckTimer(left);
+                    return;
+                }
                 ErrorLogger.LogWarning($"Transcription watchdog fired after {stuckAfter.TotalSeconds:0}s - force-resetting state");
                 // Expire first so the still-running decode's late result is discarded.
                 transcriber.ExpireDictationSessions();
@@ -524,7 +581,7 @@ namespace VoiceLite.Services
             }
             StopStuckTimer();
             StopAutoStopTimer();
-            Raise(DictationEventKind.StuckRecovered);
+            Raise(DictationEventKind.StuckRecovered, message: StuckMessage);
         }
 
         // ---------------------------------------------------------------- helpers

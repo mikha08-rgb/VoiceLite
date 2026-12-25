@@ -9,9 +9,9 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>VoiceLite.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>2.5.4</Version>
-    <AssemblyVersion>2.5.4.0</AssemblyVersion>
-    <FileVersion>2.5.4.0</FileVersion>
+    <Version>2.5.5</Version>
+    <AssemblyVersion>2.5.5.0</AssemblyVersion>
+    <FileVersion>2.5.5.0</FileVersion>
     <RollForward>LatestMinor</RollForward>
 
     <!-- Rich metadata helps antivirus trust (visible in file properties) -->
@@ -58,5 +58,22 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
+
+  <!-- The NuGet package's sherpa-onnx-c-api.dll has espeak-ng (GPL-3.0) built in for text-to-speech,
+       which VoiceLite never uses. Ship upstream's no-TTS build of the same version instead:
+       sherpa-onnx-v1.13.2-win-x64-shared-MT-Release-no-tts-lib.tar.bz2 from the k2-fsa/sherpa-onnx
+       v1.13.2 release. When bumping sherpa-onnx, replace native\sherpa-onnx-c-api.dll from the same version. -->
+  <Target Name="UseSherpaWithoutTts" AfterTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_SherpaNative Include="@(NativeCopyLocalItems)" Condition="'%(Filename)' == 'sherpa-onnx-c-api'" />
+      <_SherpaRuntime Include="@(RuntimeTargetsCopyLocalItems)" Condition="'%(Filename)' == 'sherpa-onnx-c-api'" />
+      <NativeCopyLocalItems Remove="@(_SherpaNative)" />
+      <RuntimeTargetsCopyLocalItems Remove="@(_SherpaRuntime)" />
+      <!-- The transform keeps the package item's metadata, so the file lands where the original would. Only x64 ships. -->
+      <NativeCopyLocalItems Include="@(_SherpaNative->'$(MSBuildProjectDirectory)\native\sherpa-onnx-c-api.dll')" />
+      <RuntimeTargetsCopyLocalItems Include="@(_SherpaRuntime->'$(MSBuildProjectDirectory)\native\sherpa-onnx-c-api.dll')"
+                                    Condition="'%(_SherpaRuntime.RuntimeIdentifier)' == 'win-x64'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

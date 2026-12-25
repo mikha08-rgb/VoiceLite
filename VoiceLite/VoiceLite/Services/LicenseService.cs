@@ -124,6 +124,13 @@ namespace VoiceLite.Services
         private readonly string _licenseFilePath;
         private readonly string _settingsFilePath;
 
+        /// <summary>
+        /// license.dat exists but Windows would not let us read it at startup (locked, access denied),
+        /// so "no stored key" says nothing about the license. Not set for a file that was read but does
+        /// not decrypt: any junk file would do that, and it must not keep an edited Pro flag alive.
+        /// </summary>
+        internal bool LicenseFileUnreadable { get; private set; }
+
         public event EventHandler<bool>? LicenseStatusChanged;
 
         static LicenseService()
@@ -558,6 +565,12 @@ namespace VoiceLite.Services
             {
                 ErrorLogger.LogError("Failed to decrypt license key (may be corrupted or from different user)", ex);
                 // Don't throw - let app continue without license
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                && ex is not (FileNotFoundException or DirectoryNotFoundException))
+            {
+                LicenseFileUnreadable = true;
+                ErrorLogger.LogWarning($"license.dat exists but could not be read, keeping the saved license state: {ex.Message}");
             }
             catch (Exception ex)
             {

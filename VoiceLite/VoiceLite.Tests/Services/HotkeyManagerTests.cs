@@ -11,6 +11,52 @@ namespace VoiceLite.Tests.Services
     {
         private readonly HotkeyManager hotkeyManager = new();
 
+        [Fact]
+        public void PolledCtrlHotkey_IgnoresOurOwnCtrlV_ButSeesTheUser()
+        {
+            // The Ctrl we send with a paste shows up in GetAsyncKeyState like a real one.
+            int pressed = 0, released = 0, duringPaste = -1;
+            bool ctrlDown = false;
+            var thread = new Thread(() =>
+            {
+                void Pump(int ms)
+                {
+                    var frame = new System.Windows.Threading.DispatcherFrame();
+                    var end = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+                    end.Tick += (_, _) => { end.Stop(); frame.Continue = false; };
+                    end.Start();
+                    System.Windows.Threading.Dispatcher.PushFrame(frame);
+                }
+
+                using var manager = new HotkeyManager { IsKeyPressed = _ => Volatile.Read(ref ctrlDown) };
+                manager.HotkeyPressed += (_, _) => pressed++;
+                manager.HotkeyReleased += (_, _) => released++;
+                manager.RegisterHotkey(IntPtr.Zero, Key.LeftCtrl, ModifierKeys.None);
+                Pump(100);
+
+                TextInjector.MarkSendingKeys(true);
+                Volatile.Write(ref ctrlDown, true);
+                Pump(200);
+                Volatile.Write(ref ctrlDown, false);
+                TextInjector.MarkSendingKeys(false);
+                Pump(300);
+                duringPaste = pressed + released;
+
+                Volatile.Write(ref ctrlDown, true);
+                Pump(300);
+                Volatile.Write(ref ctrlDown, false);
+                Pump(300);
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            });
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            thread.Join();
+
+            duringPaste.Should().Be(0, "a paste must not start or stop a recording");
+            pressed.Should().Be(1);
+            released.Should().Be(1);
+        }
+
         #region Constructor & Default Values Tests
 
         [Fact]
