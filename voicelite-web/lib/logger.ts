@@ -19,12 +19,34 @@ const MIN_LOG_LEVEL = process.env.NODE_ENV === 'production'
 
 const SENSITIVE_KEYS = ['licenseKey', 'password', 'token', 'secret', 'apiKey', 'authorization', 'webhookSecret', 'email', 'machineId', 'machineHash', 'ip'];
 
+/** Removes license keys, API keys and full email addresses from free text. */
+function scrub(text: string): string {
+  return text
+    .replace(/VL(-[\w-]{6}){3}/gi, '<key>')
+    .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, '<key>') // legacy license key format
+    .replace(/\b(re|sk|rk|whsec)_\w{8,}/g, '<key>')
+    .replace(/[^\s<>"(),;:/]+@[^\s<>"(),;:/]+/g, '<email>');
+}
+
+/**
+ * "name: message" for logs and license events. Resend returns plain objects, not
+ * Error instances, and String() turns those into "[object Object]".
+ */
+export function describeError(error: unknown): string {
+  if (typeof error !== 'object' || error === null) return scrub(String(error));
+  const { name, message } = error as { name?: unknown; message?: unknown };
+  if (typeof message !== 'string') return `Unknown error (fields: ${Object.keys(error).join(', ')})`;
+  return scrub(`${typeof name === 'string' && name ? name : 'Error'}: ${message}`);
+}
+
 function redactSensitive(obj: LogContext): LogContext {
   const result: LogContext = {};
   for (const [key, value] of Object.entries(obj)) {
     const lowerKey = key.toLowerCase();
     if (SENSITIVE_KEYS.some(sk => lowerKey.includes(sk.toLowerCase()))) {
       result[key] = '<redacted>';
+    } else if (value instanceof Error) {
+      result[key] = describeError(value);
     } else if (Array.isArray(value)) {
       result[key] = value.map(item =>
         typeof item === 'object' && item !== null
@@ -72,8 +94,8 @@ export const logger = {
     const errorContext: LogContext = {
       ...context,
       error: error instanceof Error
-        ? { message: error.message, stack: error.stack }
-        : String(error),
+        ? { message: describeError(error), stack: scrub(error.stack ?? '') }
+        : describeError(error),
     };
     log(LogLevel.Error, message, errorContext);
   },

@@ -21,15 +21,13 @@ for (const route of ['validate', 'deactivate']) {
   for (const [blocked, expected, status] of [
     ['ip', ['ip:10.0.0.1'], 429],
     ['key', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC'], 429],
-    ['global', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC', 'global:global'], 429],
-    ['nothing', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC', 'global:global'], 200],
+    ['nothing', ['ip:10.0.0.1', 'key:VL-AAAAAA-BBBBBB-CCCCCC'], 200],
   ] as const) {
     test(`${route} with ${blocked} blocked uses up only ${expected.length} limit(s)`, async () => {
       const used: string[] = [];
       for (const [name, limiter] of [
         ['ip', limits.licenseValidationIpRateLimit],
         ['key', limits.licenseValidationKeyRateLimit],
-        ['global', limits.licenseValidationGlobalRateLimit],
       ] as const) {
         (limiter as any).limit = async (identifier: string) => {
           used.push(`${name}:${identifier}`);
@@ -50,4 +48,30 @@ for (const route of ['validate', 'deactivate']) {
       assert.equal(lookups, status === 200 ? 1 : 0);
     });
   }
+
+  test(`${route}: made-up keys from many addresses do not block a customer`, async () => {
+    // Counts like the real limiters, through every limiter the module has.
+    for (const [name, limiter] of Object.entries(limits)) {
+      if (!name.startsWith('licenseValidation')) continue;
+      const max = name.includes('Global') ? 1000 : 30;
+      const counts = new Map<string, number>();
+      (limiter as any).limit = async (identifier: string) => {
+        const count = (counts.get(identifier) ?? 0) + 1;
+        counts.set(identifier, count);
+        return { success: count <= max, limit: max, remaining: 0, reset: Date.now() };
+      };
+    }
+    (prisma as any).license.findUnique = async () => null;
+    const send = (ip: string, licenseKey: string) => handlers[route](new NextRequest(`http://localhost/api/licenses/${route}`, {
+      method: 'POST',
+      body: JSON.stringify({ licenseKey, machineId: 'machine-0001' }),
+      headers: { 'x-real-ip': ip },
+    }));
+
+    for (let i = 0; i < 40 * 30; i++) {
+      await send(`10.1.0.${i % 40}`, `VL-FAKEXX-FAKEXX-${String(i).padStart(6, '0')}`);
+    }
+    assert.equal((await send('10.1.0.0', 'VL-FAKEXX-FAKEXX-999999')).status, 429);
+    assert.equal((await send('10.2.0.1', 'VL-AAAAAA-BBBBBB-CCCCCC')).status, 200);
+  });
 }

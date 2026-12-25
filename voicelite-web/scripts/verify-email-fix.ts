@@ -5,10 +5,15 @@
  * 1. Testing direct email sending
  * 2. Checking for failed email events in the database
  * 3. Testing email resending for failed cases
+ *
+ * Step 3 emails a real customer, so it only runs with DRY_RUN=false.
  */
 
 import { prisma } from '../lib/prisma';
 import { sendLicenseEmail } from '../lib/emails/license-email';
+import { describeError } from '../lib/logger';
+
+const dryRun = process.env.DRY_RUN !== 'false';
 
 async function verifyEmailFix() {
   console.log('🔍 Email Fix Verification Report\n');
@@ -70,7 +75,10 @@ async function verifyEmailFix() {
     }
 
     // Test 3: Test sending to a failed email (if any exist)
-    if (failedEvents.length > 0) {
+    if (failedEvents.length > 0 && dryRun) {
+      console.log('\n📧 Step 3: Skipped (dry run)');
+      console.log(`   DRY_RUN=false would email the license to the real customer ${failedEvents[0].license.email}`);
+    } else if (failedEvents.length > 0) {
       console.log('\n📧 Step 3: Testing Email Resend for Failed Cases');
       console.log('-'.repeat(60));
 
@@ -88,7 +96,7 @@ async function verifyEmailFix() {
         console.log(`   ✅ SUCCESS! Email sent with Message ID: ${result.messageId}`);
         console.log(`   This previously failed email has been fixed!`);
       } else {
-        console.log(`   ❌ FAILED: ${result.error}`);
+        console.log(`   ❌ FAILED: ${describeError(result.error)}`);
         console.log(`   The issue may still exist or there's a different problem`);
       }
     }

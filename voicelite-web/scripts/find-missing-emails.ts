@@ -9,6 +9,7 @@
 import { prisma } from '../lib/prisma';
 import { sendLicenseEmail } from '../lib/emails/license-email';
 import { recordLicenseEvent } from '../lib/licensing';
+import { describeError } from '../lib/logger';
 
 interface MissingEmailCustomer {
   licenseId: string;
@@ -138,9 +139,9 @@ async function resendMissingEmails(customers: MissingEmailCustomer[], autoSend: 
         });
         successCount++;
       } else {
-        console.log(`   ❌ FAILED: ${result.error}`);
+        console.log(`   ❌ FAILED: ${describeError(result.error)}`);
         await recordLicenseEvent(customer.licenseId, 'email_resend_failed', {
-          error: result.error instanceof Error ? result.error.message : String(result.error),
+          error: describeError(result.error),
           email: customer.email,
           reason: 'bulk_resend_after_fix'
         });
