@@ -7,13 +7,13 @@
              d:DesignHeight="500" d:DesignWidth="600">
     <StackPanel>
         <TextBlock Name="EngineHeaderText"
-                   Text="Speech Recognition Engine"
+                   Text="One download and you're ready"
                    FontSize="14"
                    FontWeight="SemiBold"
                    Margin="0,0,0,15"/>
 
         <TextBlock Name="EngineDescriptionText"
-                   Text="VoiceLite needs a speech model to turn your voice into text. You download it once. After that it runs on your PC, and your voice never leaves it."
+                   Text="VoiceLite needs its speech model, about 490 MB. You download it once. After that, your voice is turned into text on this PC."
                    TextWrapping="Wrap"
                    Foreground="Gray"
                    FontSize="11"

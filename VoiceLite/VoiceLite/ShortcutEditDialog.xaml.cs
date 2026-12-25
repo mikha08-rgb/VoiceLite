@@ -146,9 +146,9 @@ namespace VoiceLite
             if (replacement.Length > 5000)
                 return "Replacement text is too long (max 5000 characters).";
 
-            // 5. Check for trigger == replacement (case-insensitive)
-            if (trigger.Equals(replacement.Trim(), StringComparison.OrdinalIgnoreCase))
-                return "Trigger and replacement cannot be the same (prevents infinite loop).";
+            // 5. Check for trigger == replacement (a change of case only, "usb" to "USB", is fine)
+            if (trigger.Equals(replacement.Trim(), StringComparison.Ordinal))
+                return "Trigger and replacement are the same, so nothing would change.";
 
             // 6. Check for duplicate triggers (case-insensitive)
             // Allow unchanged trigger in edit mode
@@ -160,9 +160,8 @@ namespace VoiceLite
             if (isDuplicate)
                 return $"A shortcut with trigger '{trigger}' already exists.";
 
-            // 7. Check if replacement contains the trigger (could cause cascading replacements)
-            if (replacement.Contains(trigger, StringComparison.OrdinalIgnoreCase))
-                return "Warning: Replacement contains the trigger phrase. This may cause unexpected behavior.";
+            // A replacement may contain its own trigger ("John" to "John Smith"): CustomShortcutService
+            // runs each shortcut once over the text and never rescans what it inserted.
 
             return null; // Valid
         }

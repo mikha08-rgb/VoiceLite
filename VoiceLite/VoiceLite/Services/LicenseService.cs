@@ -83,6 +83,26 @@ namespace VoiceLite.Services
         // Multiple concurrent ValidateLicenseAsync calls could corrupt cache without synchronization
         private readonly object _cacheLock = new object();
 
+        // What the user reads when activation fails. The server's own text goes to the log only.
+        internal const string DeviceLimitMessage =
+            "This key is already on 3 PCs. To move it, write to basementhustlellc@gmail.com.";
+        internal const string WrongKeyMessage =
+            "That key didn't work. Copy it again from your email, with no missing characters. Still stuck? Write to basementhustlellc@gmail.com.";
+        internal const string ServerErrorMessage =
+            "We couldn't check your key just now. Please try again in a few minutes.";
+
+        /// <summary>The API answers 400 when the key does not have the shape of a key (characters missing).</summary>
+        internal static string DescribeFailedResponse(HttpStatusCode status) => status switch
+        {
+            HttpStatusCode.Forbidden => DeviceLimitMessage,
+            HttpStatusCode.BadRequest => WrongKeyMessage,
+            _ => ServerErrorMessage
+        };
+
+        /// <summary>Server text for the log: the license key must never end up there.</summary>
+        internal static string? WithoutKey(string? text, string licenseKey) =>
+            text?.Replace(licenseKey.Trim(), "[key]", StringComparison.OrdinalIgnoreCase);
+
         private LicenseValidationResult? TryGetCachedResult(string licenseKey)
         {
             lock (_cacheLock)
@@ -239,10 +259,11 @@ namespace VoiceLite.Services
                             PropertyNameCaseInsensitive = true
                         });
 
+                        ErrorLogger.LogWarning($"License activation refused (403): {WithoutKey(errorResult?.Error, licenseKey)}");
                         return new LicenseValidationResult
                         {
                             IsValid = false,
-                            ErrorMessage = errorResult?.Error ?? "Maximum device activations reached (3 devices). To free up a device, reply to your license email or contact support@voicelite.app."
+                            ErrorMessage = DescribeFailedResponse(response.StatusCode)
                         };
                     }
 
@@ -262,10 +283,11 @@ namespace VoiceLite.Services
                         };
                     }
 
+                    ErrorLogger.LogWarning($"License validation failed: server answered {(int)response.StatusCode} {response.StatusCode}");
                     return new LicenseValidationResult
                     {
                         IsValid = false,
-                        ErrorMessage = $"Server error: {response.StatusCode}"
+                        ErrorMessage = DescribeFailedResponse(response.StatusCode)
                     };
                 }
 
@@ -277,18 +299,22 @@ namespace VoiceLite.Services
 
                 if (result == null)
                 {
+                    ErrorLogger.LogWarning("License validation failed: empty response from server");
                     return new LicenseValidationResult
                     {
                         IsValid = false,
-                        ErrorMessage = "Invalid response from server"
+                        ErrorMessage = ServerErrorMessage
                     };
                 }
+
+                if (!result.Valid)
+                    ErrorLogger.LogWarning($"License key not accepted by the server: {WithoutKey(result.Error, licenseKey) ?? "no reason given"}");
 
                 var validationResult = new LicenseValidationResult
                 {
                     IsValid = result.Valid,
                     Tier = result.Tier ?? "free",
-                    ErrorMessage = result.Valid ? null : (result.Error ?? "Invalid or expired license key")
+                    ErrorMessage = result.Valid ? null : WrongKeyMessage
                 };
 
                 // HIGH-9 FIX: Cache successful validation result with 14-day expiration
@@ -368,7 +394,7 @@ namespace VoiceLite.Services
                 return new LicenseValidationResult
                 {
                     IsValid = false,
-                    ErrorMessage = $"Validation error: {ex.Message}"
+                    ErrorMessage = ServerErrorMessage
                 };
             }
         }

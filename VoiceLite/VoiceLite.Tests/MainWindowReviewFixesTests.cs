@@ -222,7 +222,7 @@ namespace VoiceLite.Tests
             var start = xaml.IndexOf("<Grid x:Name=\"TitleBar\"", StringComparison.Ordinal);
             var end = xaml.IndexOf("</DockPanel>", start, StringComparison.Ordinal);
             var markup = xaml[start..xaml.IndexOf("</Grid>", end, StringComparison.Ordinal)] + "</Grid>";
-            markup = markup.Replace("MouseLeftButtonUp=\"UpdateBanner_Click\"", "")
+            markup = markup.Replace("Click=\"UpdateBanner_Click\"", "")
                 .Replace("<Grid x:Name", "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" x:Name");
 
             Exception? failure = null;

@@ -467,17 +467,6 @@ namespace VoiceLite
                 audioRecorder = new AudioRecorder();
                 hotkeyManager = new HotkeyManager();
 
-                // Check for microphone first
-                if (!AudioRecorder.HasAnyMicrophone())
-                {
-                    await Dispatcher.InvokeAsync(() =>
-                    {
-                        MessageBox.Show("No microphone detected!\n\nPlease connect a microphone and restart the application.",
-                            "No Microphone", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        statusViewModel?.UpdateStatus("No microphone detected", Brushes.Red);
-                    });
-                }
-
                 // Null-check before using audioRecorder
                 if (audioRecorder != null)
                 {
@@ -606,8 +595,8 @@ namespace VoiceLite
                 // Initialization complete - allow polling mode warnings to show now
                 isInitializing = false;
 
-                // Mark initialization complete - show "Ready" status
-                UpdateStatus("Ready", Brushes.Green);
+                // Mark initialization complete - show "Ready", or that there is no microphone
+                ShowIdleStatus();
 
                 // Update check: first run 3s after startup so HTTP never touches the
                 // startup path, then once a day - the app runs for days at a time and a
@@ -617,6 +606,12 @@ namespace VoiceLite
                     null,
                     TimeSpan.FromSeconds(3),
                     TimeSpan.FromHours(24));
+
+                // Last, when the hotkey already works: the text says to press it.
+                if (!hasMicrophone())
+                {
+                    MessageBox.Show(NoMicrophoneHelp, NoMicrophoneStatus, MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
             }
             catch (Exception ex)
             {
@@ -659,8 +654,27 @@ namespace VoiceLite
             return HotkeyDisplayHelper.Format(settings.RecordHotkey, settings.HotkeyModifiers);
         }
 
+        /// <summary>What a new user reads in the empty history area.</summary>
+        internal static string DescribeHowToDictate(string hotkeyDisplay, RecordMode mode)
+            => "Click where you want to type, in any app. " +
+               (mode == RecordMode.PushToTalk
+                   ? $"Hold {hotkeyDisplay} while you talk, then let go."
+                   : $"Press {hotkeyDisplay}, talk, then press it again.") +
+               " Your words appear there.";
+
+        private void ShowHowToDictate()
+        {
+            if (EmptyHistoryText != null)
+            {
+                // No-break spaces: "Ctrl + Alt + Space" must not be split over two lines.
+                EmptyHistoryText.Text = DescribeHowToDictate(GetHotkeyDisplayString().Replace(' ', '\u00A0'), settings.Mode);
+            }
+        }
+
         private void UpdateConfigDisplay()
         {
+            ShowHowToDictate();
+
             // Update hotkey display in top bar
             if (HotkeyDisplay != null)
             {
@@ -774,7 +788,7 @@ namespace VoiceLite
             }
         }
 
-        private void UpdateBanner_Click(object sender, MouseButtonEventArgs e) => OpenUpdateWindow();
+        private void UpdateBanner_Click(object sender, RoutedEventArgs e) => OpenUpdateWindow();
 
         /// <summary>Banner text once the installer is downloaded and verified but the install was deferred.</summary>
         internal static string DescribeUpdateReady(string version) => $"Update {version} ready - click to install";
@@ -962,6 +976,11 @@ namespace VoiceLite
 
                     case DictationEventKind.RecordingFailed:
                         StopElapsedTimer();
+                        if (ev.Message == DictationController.StartFailedMessage && !hasMicrophone())
+                        {
+                            ShowIdleStatus(); // says why: no microphone
+                            break;
+                        }
                         UpdateTranscriptionText(ev.Message ?? "Recording failed", Brushes.Red);
                         UpdateStatus(ev.Message ?? "Recording failed", Brushes.Red);
                         break;
@@ -1133,8 +1152,35 @@ namespace VoiceLite
                 if (dictation == null || dictation.State == DictationState.Idle)
                 {
                     UpdateUIForCurrentMode();
-                    UpdateStatus("Ready", Brushes.Green);
+                    ShowIdleStatus();
                 }
+            });
+        }
+
+        internal const string NoMicrophoneStatus = "No microphone found";
+        internal const string NoMicrophoneHelp =
+            "VoiceLite can't find a microphone. Plug one in, then press your hotkey to try again.";
+        private const int MicrophoneRecheckMs = 2000;
+
+        // Field, not a direct call, so tests do not depend on the PC's real microphones.
+        private Func<bool> hasMicrophone = AudioRecorder.HasAnyMicrophone;
+
+        /// <summary>
+        /// "Ready", or "No microphone found" until one is plugged in. The re-check uses the one
+        /// reset timer, so the next recording cancels it like any other pending reset.
+        /// </summary>
+        private void ShowIdleStatus()
+        {
+            if (hasMicrophone())
+            {
+                UpdateStatus("Ready", Brushes.Green);
+                return;
+            }
+
+            UpdateStatus(NoMicrophoneStatus, Brushes.Red);
+            RestartOneShot(ref readyResetTimer, MicrophoneRecheckMs, () =>
+            {
+                if (dictation == null || dictation.State == DictationState.Idle) ShowIdleStatus();
             });
         }
 
@@ -1803,6 +1849,7 @@ namespace VoiceLite
                     // Show empty state if no history
                     if (count == 0)
                     {
+                        ShowHowToDictate(); // a search may have left "No results" here
                         EmptyHistoryMessage.Visibility = Visibility.Visible;
                         return;
                     }
@@ -1855,7 +1902,7 @@ namespace VoiceLite
                     EventHandler? handler = null;
                     handler = (ts, te) =>
                     {
-                        UpdateStatus("Ready", new SolidColorBrush(StatusColors.Ready));
+                        ShowIdleStatus();
                         timer.Stop();
                         if (handler != null) timer.Tick -= handler; // Unsubscribe to prevent leak
                         lock (timerLock) { activeStatusTimers.Remove(timer); } // TIMER RACE FIX: Use lock for thread safety
@@ -1948,7 +1995,7 @@ namespace VoiceLite
                     EventHandler? handler = null;
                     handler = (ts, te) =>
                     {
-                        UpdateStatus("Ready", new SolidColorBrush(StatusColors.Ready));
+                        ShowIdleStatus();
                         timer.Stop();
                         if (handler != null) timer.Tick -= handler; // Unsubscribe to prevent leak
                         lock (timerLock) { activeStatusTimers.Remove(timer); } // TIMER RACE FIX: Use lock for thread safety
@@ -2087,6 +2134,7 @@ namespace VoiceLite
 
                     if (settings.TranscriptionHistory == null || settings.TranscriptionHistory.Count == 0)
                     {
+                        ShowHowToDictate();
                         EmptyHistoryMessage.Visibility = Visibility.Visible;
                         return;
                     }
@@ -2105,11 +2153,7 @@ namespace VoiceLite
                     if (matchingItems.Count == 0)
                     {
                         EmptyHistoryMessage.Visibility = Visibility.Visible;
-                        var emptyMessage = EmptyHistoryMessage.Children.OfType<TextBlock>().FirstOrDefault();
-                        if (emptyMessage != null)
-                        {
-                            emptyMessage.Text = $"No results for \"{searchText}\"";
-                        }
+                        EmptyHistoryText.Text = $"No results for \"{searchText}\"";
                         return;
                     }
 

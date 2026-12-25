@@ -106,8 +106,8 @@ namespace VoiceLite
                         return;
                     }
                     MessageBox.Show(
-                        "VoiceLite needs the Parakeet v3 speech model to run.\n\n" +
-                        "Restart VoiceLite when you're ready to download (~488MB).",
+                        "VoiceLite needs its speech model to run.\n\n" +
+                        "Start VoiceLite again when you're ready to download it (about 490 MB).",
                         "VoiceLite", MessageBoxButton.OK, MessageBoxImage.Information);
                     Shutdown(0);
                     return;
@@ -433,7 +433,7 @@ namespace VoiceLite
 
             var window = new Window
             {
-                Title = "VoiceLite — First-Launch Setup",
+                Title = "Set up VoiceLite",
                 Width = 720,
                 Height = 480,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,

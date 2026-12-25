@@ -348,7 +348,7 @@
 
                         <TextBlock Text="License key" Style="{StaticResource Label}"/>
                         <StackPanel Orientation="Horizontal">
-                            <TextBox Name="LicenseKeyInput" Width="340" Height="30" FontFamily="Consolas" FontSize="13"
+                            <TextBox Name="LicenseKeyInput" AutomationProperties.Name="License key" Width="340" Height="30" FontFamily="Consolas" FontSize="13"
                                      VerticalContentAlignment="Center" Padding="6,0"/>
                             <Button Name="ActivateLicenseButton" Content="Activate" Style="{StaticResource PrimaryButton}"
                                     Margin="8,0,0,0" Click="ActivateLicenseButton_Click"/>
@@ -357,6 +357,8 @@
                         <TextBlock Style="{StaticResource Hint}" Margin="0,14,0,0">
                             <Run Text="Don't have a key? "/>
                             <Hyperlink NavigateUri="https://voicelite.app/#pricing" RequestNavigate="OpenExternalLink">See pricing at voicelite.app</Hyperlink>
+                            <Run Text="  ·  "/>
+                            <Hyperlink NavigateUri="https://voicelite.app/retrieve" RequestNavigate="OpenExternalLink">Lost your key? Get it sent again</Hyperlink>
                         </TextBlock>
                     </StackPanel>
                 </ScrollViewer>
@@ -376,6 +378,8 @@
                                    Style="{StaticResource Hint}"/>
                         <TextBlock Style="{StaticResource Hint}">
                             <Hyperlink NavigateUri="https://voicelite.app" RequestNavigate="OpenExternalLink">voicelite.app</Hyperlink>
+                            <Run Text="  ·  "/>
+                            <Hyperlink NavigateUri="https://voicelite.app/feedback" RequestNavigate="OpenExternalLink">Get help</Hyperlink>
                             <Run Text="  ·  "/>
                             <Hyperlink NavigateUri="https://github.com/mikha08-rgb/VoiceLite" RequestNavigate="OpenExternalLink">Source on GitHub</Hyperlink>
                         </TextBlock>

@@ -812,15 +812,17 @@ namespace VoiceLite
                     saveSettingsCallback?.Invoke();
 
                     LoadLicenseStatus();
+                    ActivateLicenseButton.Content = "Activate"; // was "Checking…"; the button stays disabled
                     UpdateProFeatureVisibility();
                     UpdateTranslationControls();
                     MessageBox.Show(
-                        "License activated. Pro features are unlocked.\n\nPlease restart VoiceLite for the change to take full effect.",
+                        // No restart: every service reads IsProLicense from the live settings on each use.
+                        "Pro is on. Your word list is under Dictionary, and translation is under Transcription.",
                         "License activated", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
-                ShowLicenseStatus(result.ErrorMessage ?? "Invalid license key.", error: true);
+                ShowLicenseStatus(result.ErrorMessage ?? LicenseService.WrongKeyMessage, error: true);
             }
             catch (Exception ex)
             {
