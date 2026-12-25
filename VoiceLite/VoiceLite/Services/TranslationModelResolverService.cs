@@ -64,10 +64,7 @@ namespace VoiceLite.Services
                 return false;
 
             return RequiredModelFiles.All(fileName =>
-            {
-                var file = new FileInfo(Path.Combine(directory, fileName));
-                return file.Exists && file.Length > 0;
-            });
+                ModelFileCheck.IsUsable(Path.Combine(directory, fileName)));
         }
     }
 }
