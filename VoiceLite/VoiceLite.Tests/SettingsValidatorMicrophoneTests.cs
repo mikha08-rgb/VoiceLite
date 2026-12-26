@@ -40,6 +40,22 @@ namespace VoiceLite.Tests
             repaired.SelectedMicrophoneName.Should().Be("USB Mic");
         }
 
+        [Theory]
+        [InlineData("null")]
+        [InlineData("[null]")]
+        public void NullListsAndEntries_AreDropped_SoDictationStillWorks(string list)
+        {
+            var loaded = System.Text.Json.JsonSerializer.Deserialize<Settings>(
+                $"{{\"TranscriptionHistory\":{list},\"CustomShortcuts\":{list},\"CustomDictionary\":{list}}}");
+
+            var repaired = SettingsValidator.ValidateAndRepair(loaded);
+
+            repaired.TranscriptionHistory.Should().BeEmpty();
+            repaired.CustomShortcuts.Should().BeEmpty();
+            repaired.CustomDictionary.Should().BeEmpty();
+            new VoiceLite.Services.CustomShortcutService(repaired).ProcessShortcuts("hello").Should().Be("hello");
+        }
+
         [Fact]
         public void LegacyIndexOnly_IsUntouched()
         {

@@ -128,6 +128,11 @@ namespace VoiceLite.Services.Audio
                     int samplesRead;
                     while ((samplesRead = preprocessed.Read(buffer, 0, buffer.Length)) > 0)
                     {
+                        // A loud word after a pause is still amplified for a moment and can pass full
+                        // scale. The writer does not clip: such samples would flip to the opposite sign.
+                        for (int i = 0; i < samplesRead; i++)
+                            buffer[i] = Math.Clamp(buffer[i], -1f, 1f);
+
                         writer.WriteSamples(buffer, 0, samplesRead);
                     }
 

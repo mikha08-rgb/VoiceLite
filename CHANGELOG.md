@@ -10,6 +10,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - **Quiet recordings no longer come back empty.** With a soft voice and a little background hiss, VoiceLite could return nothing for a whole recording. It now tries again when it heard someone speak but got no words.
 - If you record and say nothing, sounds in the room such as a street, a fan or an office are not tried again, because that could type words nobody said.
 - Long recordings are now worked through in short pieces, as translation already was, so your text appears sooner and sentences are less likely to go missing.
+- **The start of a loud word after a pause is no longer distorted.** VoiceLite turns quiet speech up, and a sudden loud word could overshoot and be garbled before it was recognized.
+- **Sentences that start with words like "3rd", "10am", "iPhone" or "mRNA" keep their spelling.** They came out as "3Rd", "10Am", "IPhone" and "MRNA".
+- **Text Shortcuts that start or end with a symbol, such as "C++" or "what's up?", now work.**
+- Custom Dictionary entries no longer change part of a longer word in languages with accents or other alphabets, such as "a" inside "año".
+- Text Shortcuts and Custom Dictionary entries with an "i" in them now also match a capital "I" on Turkish PCs.
+- A very large Custom Dictionary no longer closes VoiceLite, and an empty entry in the settings file no longer stops dictation.
 
 ## [2.5.6] - 2026-12-25
 
