@@ -156,6 +156,19 @@ namespace VoiceLite.Tests.Services
         }
 
         [Fact]
+        public void Dictation_ShortPieceThatStaysEmpty_IsTriedOnlyOnceMore()
+        {
+            var audio = Hiss(8, 0.002f);
+            Tone(1, 0.05f).CopyTo(audio, 4 * Rate);
+            int calls = 0;
+
+            SpeechSplitter.DecodeInPieces(
+                audio, _ => { calls++; return ""; }, CancellationToken.None, forTranslation: false);
+
+            calls.Should().Be(2, "a third try made the model invent words from doors and chewing");
+        }
+
+        [Fact]
         public void Dictation_KeepsWordsThePersonRepeated()
         {
             const string said = "test test test test test test test test test test";

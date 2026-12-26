@@ -32,8 +32,9 @@ namespace VoiceLite.Services.Audio
         internal static readonly int[] PaddingsTried = { SampleRate * 6 / 10, SampleRate * 3 / 10, 0 };
 
         // Parakeet gets the plain piece first: with silence around it, it dropped a phrase from
-        // one of fifteen clear one-minute recordings, and without it from none.
-        internal static readonly int[] DictationPaddingsTried = { 0, SampleRate * 6 / 10, SampleRate * 3 / 10 };
+        // one of fifteen clear one-minute recordings, and without it from none. No third try with 0.3 s:
+        // it gained nothing on quiet speech and made Parakeet invent words from doors and chewing.
+        internal static readonly int[] DictationPaddingsTried = { 0, SampleRate * 6 / 10 };
 
         // An empty piece costs 8 or more further decodes, and in a long quiet recording nearly every piece
         // is empty. All retries go to each empty piece that is clearly louder than the background,
