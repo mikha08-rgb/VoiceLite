@@ -27,6 +27,31 @@ namespace VoiceLite.Tests.Services
         private const float MaxAbsEpsilon = 5e-3f;
         private const float MeanAbsEpsilon = 1e-4f;
 
+        [Fact]
+        public void LoudWordAfterAPause_IsClipped_NotFlippedToTheOppositeSign()
+        {
+            // 2 s of faint hiss raises the gain, then a loud tone.
+            var samples = new float[SampleRate * 3];
+            for (int i = 0; i < samples.Length; i++)
+                samples[i] = i < SampleRate * 2 ? (i % 2 == 0 ? 0.002f : -0.002f)
+                                                : 0.7f * (float)Math.Sin(2 * Math.PI * 700 * i / SampleRate);
+            using var wav = new System.IO.MemoryStream();
+            using (var writer = new WaveFileWriter(wav, new WaveFormat(SampleRate, 16, 1)))
+                writer.WriteSamples(samples, 0, samples.Length);
+            byte[] input = wav.ToArray();
+
+            using var reader = new WaveFileReader(new System.IO.MemoryStream(AudioPreprocessor.ProcessAudioData(input)));
+            var output = new float[samples.Length];
+            reader.ToSampleProvider().Read(output, 0, output.Length);
+
+            var expected = new float[samples.Length];
+            new AudioPreprocessor(new WaveFileReader(new System.IO.MemoryStream(input)).ToSampleProvider())
+                .Read(expected, 0, expected.Length);
+            expected.Max().Should().BeGreaterThan(1f, "otherwise this input proves nothing");
+            for (int i = 0; i < output.Length; i++)
+                output[i].Should().BeApproximately(Math.Clamp(expected[i], -1f, 1f), 0.001f);
+        }
+
         // ------------------------------------------------------------------
         // Test infrastructure
         // ------------------------------------------------------------------
