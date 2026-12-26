@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { SUPPORT_EMAIL } from './site';
 
 export function BuyButton() {
   const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
@@ -37,7 +38,7 @@ export function BuyButton() {
         {state === 'loading' ? 'Opening checkout' : 'Buy Pro for $20'}
       </button>
       {state === 'failed' ? (
-        <p className="fine err" role="alert">Checkout didn&apos;t open. Nothing was charged. Please try again.</p>
+        <p className="fine err" role="alert">Checkout didn&apos;t open. Nothing was charged. Try again in a few minutes, or write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
       ) : (
         <p className="fine">Paid through Stripe. 30-day refund.</p>
       )}
