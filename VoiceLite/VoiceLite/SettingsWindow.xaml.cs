@@ -368,6 +368,7 @@ namespace VoiceLite
         private void HotkeyBox_LostFocus(object sender, RoutedEventArgs e)
         {
             isCapturingHotkey = false;
+            hotkeyBeforeShift = null; // chosen: coming back with Shift+Tab must not undo it
             HotkeyBox.Background = new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
             HotkeyCaptureHint.Visibility = Visibility.Collapsed;
         }

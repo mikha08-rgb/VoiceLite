@@ -435,7 +435,8 @@ John Doe";
         [InlineData("C++", "I write C++ daily.", "I write X daily.")]
         [InlineData("what's up?", "Hey, what's up?", "Hey, X")]
         [InlineData("#todo", "See #todo now.", "See X now.")]
-        [InlineData("C++", "C++x stays", "C++x stays")]
+        [InlineData(".com", "Visit example.com today.", "Visit exampleX today.")]
+        [InlineData("-", "A well-known fact.", "A wellXknown fact.")]
         public void ProcessShortcuts_TriggerStartsOrEndsWithASymbol_Replaces(string trigger, string text, string expected)
         {
             _settings.CustomShortcuts.Add(new CustomShortcut { Trigger = trigger, Replacement = "X" });

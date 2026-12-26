@@ -116,8 +116,9 @@ namespace VoiceLite.Tests
             var settings = RepoSourceFile.ReadApp("SettingsWindow.xaml");
             Color Brush(string key) => (Color)ColorConverter.ConvertFromString(Regex.Match(settings, key + @""" Color=""(#\w+)""").Groups[1].Value);
 
-            foreach (var color in new[] { StatusColors.Recording, StatusColors.Processing, StatusColors.Ready, Brush("MutedBrush"), Brush("OkBrush"), Brush("DangerBrush") })
+            foreach (var color in new[] { StatusColors.Recording, StatusColors.Processing, StatusColors.Ready, StatusColors.Inactive, Brush("MutedBrush"), Brush("OkBrush"), Brush("DangerBrush") })
                 ((background + 0.05) / (Light(color) + 0.05)).Should().BeGreaterThanOrEqualTo(4.5, "{0} is used for small text", color);
+            RepoSourceFile.ReadApp("MainWindow.xaml.cs").Should().NotContain("Brushes.Orange").And.NotContain("Brushes.Gray");
         }
 
         // ---------------------------------------------------------------- words
@@ -208,6 +209,31 @@ namespace VoiceLite.Tests
 
             Press(Key.F8).Should().BeTrue();
             draft.RecordHotkey.Should().Be(Key.F8, "other keys are still captured");
+        });
+
+        /// <summary>Changes what this thread believes about Shift, not the real keyboard.</summary>
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetKeyboardState(byte[] state);
+
+        [Fact]
+        public void ShiftTab_UndoesAPassingShift_ButNotAChosenOne() => RunOnSta(() =>
+        {
+            static void Shift(bool down) { var s = new byte[256]; if (down) { s[0x10] = 0x80; s[0xA0] = 0x80; } SetKeyboardState(s); }
+            var draft = new Settings { RecordHotkey = Key.F9, HotkeyModifiers = ModifierKeys.None };
+            var window = (SettingsWindow)RuntimeHelpers.GetUninitializedObject(typeof(SettingsWindow));
+            foreach (var (field, value) in new (string, object)[] { ("settings", draft), ("isHotkeyRegistered", (Func<bool>)(() => true)), ("HotkeyBox", new TextBox()), ("HotkeyErrorText", new TextBlock()), ("HotkeyCaptureHint", new TextBlock()) })
+                typeof(SettingsWindow).GetField(field, Private)!.SetValue(window, value);
+            void Focus() => typeof(SettingsWindow).GetField("isCapturingHotkey", Private)!.SetValue(window, true);
+            void Leave() => typeof(SettingsWindow).GetMethod("HotkeyBox_LostFocus", Private)!.Invoke(window, new object?[] { window, null });
+            void Press(Key key) => typeof(SettingsWindow).GetMethod("HotkeyBox_PreviewKeyDown", Private)!.Invoke(window, new object[]
+                { window, new KeyEventArgs(Keyboard.PrimaryDevice, new NoSource(), 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent } });
+
+            Focus(); Shift(true); Press(Key.LeftShift); Press(Key.Tab); Shift(false); Leave();
+            draft.RecordHotkey.Should().Be(Key.F9, "Shift was only on its way to Shift+Tab");
+
+            Focus(); Shift(true); Press(Key.LeftShift); Shift(false); Press(Key.Tab); Leave();
+            draft.RecordHotkey.Should().Be(Key.LeftShift);
+            Focus(); Shift(true); Press(Key.Tab); Shift(false); Leave();
+            draft.RecordHotkey.Should().Be(Key.LeftShift, "it was chosen before");
         });
 
         [Theory]

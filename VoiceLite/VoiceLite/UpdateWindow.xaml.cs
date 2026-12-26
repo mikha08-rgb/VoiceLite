@@ -87,7 +87,7 @@ namespace VoiceLite
             Action blockHotkeys,
             Action unblockHotkeys)
             : this(info, isDictationBusy, isSettingsOpen, blockHotkeys, unblockHotkeys,
-                   (i, p, ct) => UpdateInstaller.DownloadAsync(i, p, ct), UpdateInstaller.InstallAsync)
+                   (i, p, ct) => UpdateInstaller.DownloadAsync(i, p, ct), path => UpdateInstaller.InstallAsync(path, info.Sha256!))
         {
         }
 
@@ -287,8 +287,17 @@ namespace VoiceLite
                     UpdateInstallFailedException failed =>
                         $"Update failed (exit code {failed.ExitCode}). VoiceLite was not changed and is still running. " +
                         "Try again, or use the download page.",
+                    UpdateVerificationException => ex.Message,
                     _ => $"Couldn't start the installer: {ex.Message}",
                 });
+                if (ex is UpdateVerificationException)
+                {
+                    // The file is useless now: the next click has to download, not install it again.
+                    downloadedPath = null;
+                    ResetToIdle();
+                    AttemptFailed?.Invoke();
+                    return;
+                }
                 DownloadProgress.IsIndeterminate = false;
                 DownloadProgress.Value = 100;
                 StatusText.Text = "Download verified.";

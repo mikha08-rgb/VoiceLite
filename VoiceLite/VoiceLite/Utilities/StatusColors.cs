@@ -23,9 +23,9 @@ namespace VoiceLite.Utilities
         public static readonly Color Ready = Color.FromRgb(27, 122, 65);
 
         /// <summary>
-        /// Gray color for inactive/cancelled state
+        /// Gray color for inactive/cancelled state (#5F6368)
         /// </summary>
-        public static readonly Color Inactive = Colors.Gray;
+        public static readonly Color Inactive = Color.FromRgb(95, 99, 104);
 
         /// <summary>
         /// Red color for error state

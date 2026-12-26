@@ -211,6 +211,20 @@ namespace VoiceLite.Tests.Services
             recorder.HeardSpeech.Should().BeTrue("without the detector nobody knows");
         }
 
+        [Fact]
+        public void HearsSoftSpeech_FindsAVoiceTheDetectorMissesAtItsOwnLevel()
+        {
+            using var vad = new VoiceLite.Services.Audio.SileroVadService(
+                Path.Combine(AppContext.BaseDirectory, "whisper", "silero_vad_v5.onnx"));
+            var speech = vad.ExtractSamples(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "TestData", "hello_world.wav")));
+            var peak = speech.Max(Math.Abs);
+            var soft = vad.EncodeWav(speech.Select(s => s * 0.0005f / peak).ToArray());
+
+            vad.ProcessAudio(soft, 0.35f).Should().BeSameAs(soft, "this voice must be too soft for the detector, or the test proves nothing");
+            vad.HearsSoftSpeech(soft).Should().BeTrue();
+            vad.HearsSoftSpeech(vad.EncodeWav(new float[16000])).Should().BeFalse("silence is nobody");
+        }
+
         private sealed class FakeTranscriber : IDictationTranscriber
         {
             public long AudioBytes;

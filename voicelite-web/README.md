@@ -64,7 +64,7 @@ Once a day GitHub asks the site whether a recent buyer has no license key, and e
 2. Vercel → project → Settings → Environment Variables: add it as `SALES_CHECK_TOKEN` for Production, then redeploy.
 3. GitHub → repository → Settings → Secrets and variables → Actions → New repository secret: the same name and value.
 4. GitHub → your picture → Settings → Notifications → System → Actions: turn on Email.
-5. GitHub → repository → Actions → Sales Check → Run workflow. It must turn green.
+5. GitHub → repository → Actions → Sales Check → Run workflow. Open the run: the step "Ask the site" must have run and say "Every recent sale has its license key." If the run is green but that step was skipped, the GitHub secret is missing or misspelled and nothing is being checked.
 6. If that run shows the warning "Bounced emails are not checked", `RESEND_API_KEY` may only send. Create a key with full access in Resend, put it in Vercel and redeploy.
 
 GitHub turns off scheduled workflows in a public repository after 60 days without activity. The Actions page then shows a button to turn it on again.
@@ -80,7 +80,7 @@ curl.exe -s -H "x-admin-token: YOUR_SALES_CHECK_TOKEN" https://voicelite.app/api
 Search for the `cs_...` ID in the Stripe dashboard to find the buyer. Then, by reason:
 
 - "paid, but no license exists": run `scripts/fix-stripe-webhooks.ts`. It only lists what it would do unless `DRY_RUN=false`.
-- "its email was never sent" or "did not arrive": fix the cause (Resend, or a mistyped address in the `License` table), then send the key again with `/api/admin/get-license` and `"sendEmail": true`.
+- "its email was never sent" or "did not arrive": fix the cause, then call `/api/admin/process-payment` with the right email address and that sale's `paymentIntentId` (the `pi_...` ID in Stripe, or the `cs_...` ID for a free promo order). It corrects the address, keeps the same key and sends it again. Do this once for each sale listed.
 - No answer, or `"complete": false`: the site, Stripe, Resend or the database did not answer. The Vercel log says which.
 
 The alert repeats once a day until the key is out, and stops when the sale is 7 days old.

@@ -818,7 +818,7 @@ namespace VoiceLite.Services
                         // 0.35 = conservative VAD threshold (Silero default is 0.5; we use 0.35 for better speech retention)
                         var vadProcessed = vadService.ProcessAudio(processedAudioData, 0.35f);
                         // It hands back the same array when it found no speech to keep.
-                        HeardSpeech = !ReferenceEquals(vadProcessed, processedAudioData);
+                        HeardSpeech = !ReferenceEquals(vadProcessed, processedAudioData) || vadService.HearsSoftSpeech(processedAudioData);
                         if (vadProcessed.Length > 100)
                         {
                             ErrorLogger.LogWarning($"VAD trimmed: {processedAudioData.Length} -> {vadProcessed.Length} bytes ({100.0 - (double)vadProcessed.Length * 100.0 / processedAudioData.Length:F0}% removed)");

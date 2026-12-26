@@ -52,10 +52,12 @@ namespace VoiceLite.Services
                     if (string.IsNullOrWhiteSpace(shortcut.Trigger))
                         continue;
 
-                    // Whole words only. Not \b: that wants a letter right after a trigger that ends in a
-                    // symbol, so "C++" or "what's up?" never matched.
+                    // Whole words only. \b alone wants a letter right after a trigger that ends in a symbol,
+                    // so "C++" or "what's up?" never matched. It stays as the second way, because it is
+                    // what makes ".com" work inside "example.com".
                     // Regex.Escape prevents special regex characters in trigger from being interpreted
-                    var pattern = $@"(?<!\w){Regex.Escape(shortcut.Trigger)}(?!\w)";
+                    var trigger = Regex.Escape(shortcut.Trigger);
+                    var pattern = $@"(?<!\w){trigger}(?!\w)|\b{trigger}\b";
 
                     // The replacement is user text, not a regex substitution pattern:
                     // escape "$" so e.g. "$500" doesn't inject capture-group references

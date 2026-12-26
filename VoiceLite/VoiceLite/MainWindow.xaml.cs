@@ -923,7 +923,7 @@ namespace VoiceLite
                         CancelReadyReset(); // the previous dictation's reset must not fire into this one's messages
                         UpdateStatus("Recording 0:00", new SolidColorBrush(StatusColors.Recording));
                         UpdateUIForCurrentMode();
-                        TranscriptionText.Foreground = Brushes.Gray;
+                        TranscriptionText.Foreground = new SolidColorBrush(StatusColors.Inactive);
                         StartElapsedTimer();
                         break;
 
@@ -935,7 +935,7 @@ namespace VoiceLite
 
                     case DictationEventKind.RecordingCancelled:
                         StopElapsedTimer();
-                        UpdateStatus("Cancelled", Brushes.Gray);
+                        UpdateStatus("Cancelled", new SolidColorBrush(StatusColors.Inactive));
                         UpdateUIForCurrentMode();
                         break;
 
@@ -952,7 +952,7 @@ namespace VoiceLite
 
                     case DictationEventKind.RecordingTooShort:
                         StopElapsedTimer();
-                        UpdateStatus(DescribeTooShort(settings.Mode), Brushes.Gray);
+                        UpdateStatus(DescribeTooShort(settings.Mode), new SolidColorBrush(StatusColors.Inactive));
                         UpdateUIForCurrentMode();
                         break;
 
@@ -976,8 +976,8 @@ namespace VoiceLite
                         }
                         else
                         {
-                            UpdateTranscriptionText($"(No speech detected - mic: {ev.MicName})", Brushes.Gray);
-                            UpdateStatus($"No speech detected (mic: {ev.MicName})", Brushes.Gray);
+                            UpdateTranscriptionText($"(No speech detected - mic: {ev.MicName})", new SolidColorBrush(StatusColors.Inactive));
+                            UpdateStatus($"No speech detected (mic: {ev.MicName})", new SolidColorBrush(StatusColors.Inactive));
                             ResetToReadyLater();
                         }
                         break;
@@ -1211,7 +1211,7 @@ namespace VoiceLite
                     ErrorLogger.LogMessage($"{message}");
 
                     // Use new timer management method
-                    CreateStatusTimer(message, TimeSpan.FromSeconds(3), Brushes.Orange);
+                    CreateStatusTimer(message, TimeSpan.FromSeconds(3), new SolidColorBrush(StatusColors.Processing));
                 });
             }
             catch (Exception ex)
@@ -2220,7 +2220,7 @@ namespace VoiceLite
                     }
 
                     // Update status message via ViewModel
-                    statusViewModel?.UpdateStatus(message, textColor ?? Brushes.Gray);
+                    statusViewModel?.UpdateStatus(message, textColor ?? new SolidColorBrush(StatusColors.Inactive));
 
                     // Create new timer
                     var timer = new System.Windows.Threading.DispatcherTimer

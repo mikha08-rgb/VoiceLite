@@ -6,11 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-12-25
+
 ### Fixed
 - **Quiet recordings no longer come back empty.** With a soft voice and a little background hiss, VoiceLite could return nothing for a whole recording. It now tries again when it heard someone speak but got no words.
-- If you record and say nothing, sounds in the room such as a street, a fan or an office are not tried again, because that could type words nobody said.
+- If you record and say nothing, sounds in the room are not tried again unless VoiceLite heard a voice, because that could type words nobody said.
 - Long recordings are now worked through in short pieces, as translation already was, so your text appears sooner and sentences are less likely to go missing.
-- **The start of a loud word after a pause is no longer distorted.** VoiceLite turns quiet speech up, and a sudden loud word could overshoot and be garbled before it was recognized.
+- Fixed distortion in the recorded sound when a loud word follows a pause.
 - **Sentences that start with words like "3rd", "10am", "iPhone" or "mRNA" keep their spelling.** They came out as "3Rd", "10Am", "IPhone" and "MRNA".
 - **Text Shortcuts that start or end with a symbol, such as "C++" or "what's up?", now work.**
 - Custom Dictionary entries no longer change part of a longer word in languages with accents or other alphabets, such as "a" inside "año".
@@ -22,6 +24,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Settings and the shortcut window now fit on small screens with large scaling, so Save stays in view.
 - "Model not installed" and the hotkey hint in Settings are no longer cut off. Gray, orange and green text is darker and easier to read.
 - Messages about the microphone, the translation download and a hotkey used by another app are in plainer words. Screen readers now name the boxes and lists in Settings and in the shortcut window.
+
+### Security
+- VoiceLite checks a downloaded update again right before it starts it, and blocks changes to the file until the installer is running.
 
 ## [2.5.6] - 2026-12-25
 

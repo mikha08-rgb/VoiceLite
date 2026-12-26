@@ -80,6 +80,15 @@ namespace VoiceLite.Services.Audio
             return EncodeWav(trimmedSamples);
         }
 
+        /// <summary>The detector misses soft voices, so ask again with the recording raised to half of full scale.</summary>
+        internal bool HearsSoftSpeech(byte[] wavData)
+        {
+            var samples = ExtractSamples(wavData);
+            float peak = samples.Length == 0 ? 0 : samples.Max(Math.Abs);
+            if (peak <= 0 || peak >= 0.5f) return false;
+            return RunInference(samples.Select(s => s * 0.5f / peak).ToArray()).Any(p => p >= 0.35f);
+        }
+
         internal float[] ExtractSamples(byte[] wavData)
         {
             // Locate the 'data' chunk by walking RIFF chunk headers instead of assuming
