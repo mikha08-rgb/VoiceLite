@@ -62,6 +62,7 @@ test.beforeEach(() => {
     .sort((a, b) => b.createdAt - a.createdAt)
     .map(row => ({ lastEmailSentAt: null, ...row, licenseKey: `KEY-${row.id}`, email: where.email }))
     .slice(0, take);
+  db.license.findUnique = async () => null;
   db.license.findFirst = async ({ where }: any) => {
     lookups.push(where.email);
     return matching(where)[0] ?? null;

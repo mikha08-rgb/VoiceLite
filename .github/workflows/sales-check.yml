@@ -1,0 +1,46 @@
+name: Sales Check
+
+# Asks the site once a day whether somebody paid and has no license key. A failed run makes
+# GitHub email the owner, which works even when Resend, Vercel or the database is down.
+# Does nothing until the SALES_CHECK_TOKEN secret exists; see voicelite-web/README.md.
+#
+# These logs are public: never print the answer of the site here.
+
+on:
+  schedule:
+    - cron: '23 15 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sales-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SALES_CHECK_TOKEN: ${{ secrets.SALES_CHECK_TOKEN }}
+    steps:
+    - name: Ask the site
+      if: env.SALES_CHECK_TOKEN != ''
+      run: |
+        answer="$RUNNER_TEMP/answer.json"
+        for attempt in 1 2 3; do
+          status=$(curl -s -m 90 -o "$answer" -w '%{http_code}' \
+            -H "x-admin-token: $SALES_CHECK_TOKEN" \
+            https://voicelite.app/api/admin/sales-check) || true
+          case "$status" in 200|401|404|409) break ;; esac
+          if [ "$attempt" -lt 3 ]; then sleep "${RETRY_SECONDS:-120}"; fi
+        done
+        case "$status" in
+          200)
+            echo "Every recent sale has its license key."
+            if ! grep -q '"bouncesChecked":true' "$answer"; then
+              echo "::warning::Bounced emails are not checked: RESEND_API_KEY may only send."
+            fi ;;
+          409)
+            echo "::error::A recent buyer may have no license key. See 'When the sales check fails' in voicelite-web/README.md."
+            exit 1 ;;
+          *)
+            echo "::error::The sales check did not work (status $status). See 'When the sales check fails' in voicelite-web/README.md."
+            exit 1 ;;
+        esac
