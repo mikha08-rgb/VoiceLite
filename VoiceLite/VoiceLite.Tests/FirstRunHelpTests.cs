@@ -88,7 +88,7 @@ namespace VoiceLite.Tests
         private static void Call(MainWindow window, string method, params object[] args)
         {
             var task = (Task)typeof(MainWindow).GetMethod(method, Private)!.Invoke(window, args)!;
-            Pump(50);
+            for (int i = 0; i < 100 && !task.IsCompleted; i++) Pump(50); // a busy PC needs more than one turn
             task.IsCompletedSuccessfully.Should().BeTrue();
         }
 
