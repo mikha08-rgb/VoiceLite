@@ -10,12 +10,11 @@ export const metadata: Metadata = {
   creator: "VoiceLite",
   publisher: "VoiceLite",
   metadataBase: new URL("https://voicelite.app"),
+  // No title or description in openGraph and twitter: Next.js fills in each page's own.
   openGraph: {
-    title: "VoiceLite: dictation for Windows that runs on your PC",
-    description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
     type: "website",
     locale: "en_US",
-    url: "https://voicelite.app",
+    url: "./", // the page being shared
     siteName: "VoiceLite",
     images: [
       {
@@ -28,8 +27,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "VoiceLite: dictation for Windows that runs on your PC",
-    description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
     images: ["/og-image.png"],
     creator: "@voicelite",
   },
