@@ -4,6 +4,30 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+## [2.5.7] - 2026-12-25
+
+### Fixed
+- **Quiet recordings no longer come back empty.** With a soft voice and a little background hiss, VoiceLite could return nothing for a whole recording. It now tries again when it heard someone speak but got no words.
+- If you record and say nothing, sounds in the room are not tried again unless VoiceLite heard a voice, because that could type words nobody said.
+- Long recordings are now worked through in short pieces, as translation already was, so your text appears sooner and sentences are less likely to go missing.
+- Fixed distortion in the recorded sound when a loud word follows a pause.
+- **Sentences that start with words like "3rd", "10am", "iPhone" or "mRNA" keep their spelling.** They came out as "3Rd", "10Am", "IPhone" and "MRNA".
+- **Text Shortcuts that start or end with a symbol, such as "C++" or "what's up?", now work.**
+- Custom Dictionary entries no longer change part of a longer word in languages with accents or other alphabets, such as "a" inside "año".
+- Text Shortcuts and Custom Dictionary entries with an "i" in them now also match a capital "I" on Turkish PCs.
+- A very large Custom Dictionary no longer closes VoiceLite, and an empty entry in the settings file no longer stops dictation.
+- **The Tab key no longer becomes your hotkey by accident.** Moving through Settings with Tab stopped at the hotkey box and changed your hotkey. Tab and Shift+Tab now move on.
+- **Adding a text shortcut:** the bottom of letters such as y and g is no longer cut off, the window says why Save is off, and Esc closes it.
+- "Too short" now tells you to press, talk and press again when that is how your hotkey works. It used to tell everyone to hold the key.
+- Settings and the shortcut window now fit on small screens with large scaling, so Save stays in view.
+- "Model not installed" and the hotkey hint in Settings are no longer cut off. Gray, orange and green text is darker and easier to read.
+- Messages about the microphone, the translation download and a hotkey used by another app are in plainer words. Screen readers now name the boxes and lists in Settings and in the shortcut window.
+
+### Security
+- VoiceLite checks a downloaded update again right before it starts it, and blocks changes to the file until the installer is running.
+
 ## [2.5.6] - 2026-12-25
 
 ### Fixed

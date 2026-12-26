@@ -43,6 +43,8 @@ namespace VoiceLite
             "This hotkey is not active: another app is using it. Pick a different one, or close the other app and press Save to try again.";
 
         private bool isCapturingHotkey;
+        // What the box held before Shift went down: Shift+Tab leaves the box, it is not a hotkey.
+        private (Key Key, ModifierKeys Modifiers)? hotkeyBeforeShift;
         private MicLevelMonitor? micMonitor;
         // Combo placeholder for a saved microphone that is not connected right now: the saved
         // index + the saved name with NotConnectedSuffix. Selecting it saves that saved choice.
@@ -69,6 +71,7 @@ namespace VoiceLite
         public SettingsWindow(Settings currentSettings, Action? onSaveSettings = null, Func<bool>? hotkeyRegistered = null)
         {
             InitializeComponent();
+            Height = FitHeight(Height, SystemParameters.WorkArea.Height);
             liveSettings = currentSettings ?? new Settings();
             settings = CloneForDraft(liveSettings);
             saveSettingsCallback = onSaveSettings;
@@ -95,6 +98,12 @@ namespace VoiceLite
                     StopMicMonitor();
             };
         }
+
+        /// <summary>
+        /// A small screen at a high scale (1080p at 200%: 492 units) is lower than this window:
+        /// without this, Save and Cancel open below its edge.
+        /// </summary>
+        internal static double FitHeight(double wanted, double available) => Math.Min(wanted, available);
 
         /// <summary>
         /// Snapshot of the live settings for this dialog to edit. JSON round-trip: same
@@ -359,6 +368,7 @@ namespace VoiceLite
         private void HotkeyBox_LostFocus(object sender, RoutedEventArgs e)
         {
             isCapturingHotkey = false;
+            hotkeyBeforeShift = null; // chosen: coming back with Shift+Tab must not undo it
             HotkeyBox.Background = new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
             HotkeyCaptureHint.Visibility = Visibility.Collapsed;
         }
@@ -367,6 +377,20 @@ namespace VoiceLite
         {
             if (!isCapturingHotkey)
                 return;
+
+            // Tab and Shift+Tab move on, as in any other box. Captured, they trapped the keyboard
+            // here and the next Save took the Tab key away from every app.
+            if (IsFocusMove(e.Key, Keyboard.Modifiers))
+            {
+                if (Keyboard.Modifiers == ModifierKeys.Shift && hotkeyBeforeShift is { } before)
+                {
+                    settings.RecordHotkey = before.Key;
+                    settings.HotkeyModifiers = before.Modifiers;
+                    HotkeyBox.Text = HotkeyDisplayHelper.Format(before.Key, before.Modifiers);
+                    UpdateDeadHotkeyWarning();
+                }
+                return;
+            }
             e.Handled = true;
 
             if (e.Key == Key.Escape)
@@ -382,6 +406,15 @@ namespace VoiceLite
             bool standalone = key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl
                 or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin or Key.CapsLock;
 
+            if (key is Key.LeftShift or Key.RightShift)
+            {
+                if (!e.IsRepeat) hotkeyBeforeShift = (settings.RecordHotkey, settings.HotkeyModifiers);
+            }
+            else
+            {
+                hotkeyBeforeShift = null;
+            }
+
             // Standalone modifiers and CapsLock are valid hotkeys on their own (polled, not
             // RegisterHotKey'd); anything else is captured together with the held modifiers.
             settings.RecordHotkey = key;
@@ -389,6 +422,9 @@ namespace VoiceLite
             HotkeyBox.Text = HotkeyDisplayHelper.Format(settings.RecordHotkey, settings.HotkeyModifiers);
             HotkeyErrorText.Visibility = Visibility.Collapsed;
         }
+
+        internal static bool IsFocusMove(Key key, ModifierKeys modifiers) =>
+            key == Key.Tab && modifiers is ModifierKeys.None or ModifierKeys.Shift;
 
         // ================= Microphone =================
 
@@ -544,7 +580,7 @@ namespace VoiceLite
             catch (Exception ex)
             {
                 ErrorLogger.LogWarning($"Mic level monitor could not open device {device.Index} ({device.Name}): {ex.Message}");
-                MicStatusText.Text = "Couldn't open this microphone. It may be unplugged or in exclusive use by another app.";
+                MicStatusText.Text = "Couldn't open this microphone. Plug it in again or close other apps that use it, then click Refresh.";
                 MicStatusText.Visibility = Visibility.Visible;
             }
         }
@@ -568,7 +604,7 @@ namespace VoiceLite
 
             if (e.NoSignal)
             {
-                MicStatusText.Text = "No signal — check that the microphone is plugged in and not muted.";
+                MicStatusText.Text = "No signal. Check that the microphone is plugged in and not muted.";
                 MicStatusText.Visibility = Visibility.Visible;
             }
             else if (missingMic != null && ReferenceEquals(MicrophoneComboBox.SelectedItem, missingMic))
@@ -613,7 +649,7 @@ namespace VoiceLite
 
             bool installed = new TranslationModelResolverService().IsModelInstalled();
             TranslationModelStatusText.Text = installed ? "Model installed" : "Model not installed";
-            TranslationModelStatusText.Foreground = installed ? (Brush)FindResource("OkBrush") : Brushes.DarkOrange;
+            TranslationModelStatusText.Foreground = installed ? (Brush)FindResource("OkBrush") : new SolidColorBrush(StatusColors.Processing);
             InstallTranslationModelButton.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
         }
 
@@ -626,7 +662,7 @@ namespace VoiceLite
             if (TranslateToEnglishCheckBox.IsChecked != true || new TranslationModelResolverService().IsModelInstalled())
                 return true;
 
-            MessageBox.Show("Install the translation model before enabling Translate to English.",
+            MessageBox.Show("To translate, open Transcription and click Install translation model first. Or turn off Translate my speech to English.",
                 "Translation model required", MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
@@ -639,7 +675,7 @@ namespace VoiceLite
 
             var window = new Window
             {
-                Title = "VoiceLite — Translation Model",
+                Title = "Translation model",
                 Width = 720,
                 Height = 430,
                 Owner = this,

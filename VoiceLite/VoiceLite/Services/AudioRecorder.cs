@@ -32,6 +32,8 @@ namespace VoiceLite.Services
 
         /// <summary>Peak input level of the last saved recording, 0-100. Below 1 means the mic delivered silence.</summary>
         public double LastPeakPercent { get; private set; } = 100;
+
+        public bool HeardSpeech { get; private set; } = true;
         private bool eventHandlersAttached = false;
         private readonly object lockObject = new object();
         private System.Timers.Timer? cleanupTimer;
@@ -782,6 +784,7 @@ namespace VoiceLite.Services
                 // here as a ~0% peak long before anyone notices every transcription is empty.
                 double peakPct = PeakAbsSample(audioData) * 100.0 / short.MaxValue;
                 LastPeakPercent = peakPct;
+                HeardSpeech = true;
                 if (peakPct < 1.0)
                     ErrorLogger.LogWarning($"Audio level: peak={peakPct:F1}% - microphone '{ActiveDeviceName}' looks silent (muted, unplugged, or wrong device)");
                 else
@@ -814,6 +817,8 @@ namespace VoiceLite.Services
                     {
                         // 0.35 = conservative VAD threshold (Silero default is 0.5; we use 0.35 for better speech retention)
                         var vadProcessed = vadService.ProcessAudio(processedAudioData, 0.35f);
+                        // It hands back the same array when it found no speech to keep.
+                        HeardSpeech = !ReferenceEquals(vadProcessed, processedAudioData) || vadService.HearsSoftSpeech(processedAudioData);
                         if (vadProcessed.Length > 100)
                         {
                             ErrorLogger.LogWarning($"VAD trimmed: {processedAudioData.Length} -> {vadProcessed.Length} bytes ({100.0 - (double)vadProcessed.Length * 100.0 / processedAudioData.Length:F0}% removed)");

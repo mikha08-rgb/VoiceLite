@@ -559,7 +559,7 @@ namespace VoiceLite.Services
                     if (availableBytes < requiredBytes)
                     {
                         throw new IOException(
-                            $"Not enough disk space on drive {root} — " +
+                            $"Not enough disk space on drive {root}: " +
                             $"{requiredBytes / 1_000_000_000.0:F1} GB required, " +
                             $"{availableBytes / 1_000_000_000.0:F1} GB available.\n" +
                             "Free up space, then click Download to retry.");

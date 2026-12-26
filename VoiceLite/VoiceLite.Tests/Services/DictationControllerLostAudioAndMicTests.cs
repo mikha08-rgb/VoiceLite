@@ -86,6 +86,7 @@ namespace VoiceLite.Tests.Services
             public bool IsRecording { get; private set; }
             public string? ActiveDeviceName => "Fake Mic";
             public double LastPeakPercent => 50;
+            public bool HeardSpeech => true;
             public bool DeviceStopped => false;
 #pragma warning disable CS0067 // never raised: this recorder's stop throws instead
             public event EventHandler<string>? AudioFileReady;

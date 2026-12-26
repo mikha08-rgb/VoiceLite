@@ -13,6 +13,8 @@ namespace VoiceLite.Services
         bool IsRecording { get; }
         string? ActiveDeviceName { get; }
         double LastPeakPercent { get; }
+        /// <summary>False only when the speech detector ran on the last recording and found nobody speaking.</summary>
+        bool HeardSpeech { get; }
         event EventHandler<string>? AudioFileReady;
         event EventHandler<Exception>? RecordingError;
         /// <summary>The microphone stopped by itself during the current recording. False again once it is stopped.</summary>
@@ -30,7 +32,8 @@ namespace VoiceLite.Services
         long BeginDictationSession();
         void ExpireDictationSessions();
         bool IsDictationSessionCurrent(long sessionId);
-        Task<string> TranscribeAsync(string audioFilePath);
+        /// <param name="heardSpeech">False when nobody seems to have spoken: an empty result is then not tried again.</param>
+        Task<string> TranscribeAsync(string audioFilePath, bool heardSpeech);
 
         /// <summary>
         /// Environment.TickCount64 up to which the speech model was loading ("now" while a load is
@@ -453,7 +456,7 @@ namespace VoiceLite.Services
                 session = transcriber.BeginDictationSession();
                 Interlocked.Exchange(ref activeSessionId, session);
 
-                var text = await transcriber.TranscribeAsync(audioFilePath);
+                var text = await transcriber.TranscribeAsync(audioFilePath, recorder.HeardSpeech);
                 ErrorLogger.LogWarning($"Transcription returned {text?.Length ?? 0} chars");
 
                 if (!transcriber.IsDictationSessionCurrent(session))

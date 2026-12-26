@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using VoiceLite.Utilities;
 
 namespace VoiceLite.Services
 {
@@ -134,7 +135,7 @@ namespace VoiceLite.Services
                 {
                     source.RemoveHook(HwndHook);
                     source = null;
-                    throw new InvalidOperationException($"Failed to register {modifiers} + {key} hotkey. It may be in use by another application.");
+                    throw new InvalidOperationException($"Another app may already be using {HotkeyDisplayHelper.Format(key, modifiers)}.");
                 }
 
                 isRegistered = true;

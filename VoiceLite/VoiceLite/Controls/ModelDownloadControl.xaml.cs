@@ -138,9 +138,9 @@ namespace VoiceLite.Controls
             RefreshModelStates();
             EngineHeaderText.Text = "English Translation Add-on";
             EngineDescriptionText.Text =
-                "Canary translates Spanish, French, or German speech directly to English. The model is stored locally and audio never leaves this computer.";
+                "To translate your speech, VoiceLite needs one more model, about 154 MB. You download it once. After that, translation runs on this PC.";
             TipText.Text =
-                "Install this optional model to translate Spanish, French, or German speech to English without sending audio online.";
+                "Click Download and leave this window open until it says the model is installed.";
         }
 
         public bool IsModelInstalled
@@ -172,10 +172,10 @@ namespace VoiceLite.Controls
             return new ModelInfo
             {
                 Manifest = manifest,
-                DisplayName = "English Translation Add-on (Canary int8)",
+                DisplayName = "Translation model",
                 Description =
-                    "Offline Spanish, French, and German speech → English. Optional ~154MB download.",
-                FileSizeMB = (int)(manifest.ArchiveSizeBytes / 1_000_000),
+                    "Turns Spanish, French or German speech into English text.",
+                FileSizeMB = (int)Math.Round(manifest.ArchiveSizeBytes / 1_000_000.0),
                 IsSelectable = false
             };
         }

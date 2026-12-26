@@ -52,10 +52,12 @@ namespace VoiceLite.Services
                     if (string.IsNullOrWhiteSpace(shortcut.Trigger))
                         continue;
 
-                    // Use regex for whole-word matching with word boundaries
-                    // \b = word boundary (matches position between word and non-word character)
+                    // Whole words only. \b alone wants a letter right after a trigger that ends in a symbol,
+                    // so "C++" or "what's up?" never matched. It stays as the second way, because it is
+                    // what makes ".com" work inside "example.com".
                     // Regex.Escape prevents special regex characters in trigger from being interpreted
-                    var pattern = $@"\b{Regex.Escape(shortcut.Trigger)}\b";
+                    var trigger = Regex.Escape(shortcut.Trigger);
+                    var pattern = $@"(?<!\w){trigger}(?!\w)|\b{trigger}\b";
 
                     // The replacement is user text, not a regex substitution pattern:
                     // escape "$" so e.g. "$500" doesn't inject capture-group references
@@ -69,7 +71,7 @@ namespace VoiceLite.Services
                             result,
                             pattern,
                             replacement,
-                            RegexOptions.IgnoreCase,
+                            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, // on a Turkish PC "i" would not match "I"
                             TimeSpan.FromMilliseconds(100) // Timeout to prevent catastrophic backtracking
                         );
                     }

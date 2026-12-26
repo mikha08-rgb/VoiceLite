@@ -115,6 +115,97 @@ namespace VoiceLite.Tests.Services
             decodedSamples.Should().Be(audio.Length);
         }
 
+        private static float[] Hiss(double seconds, float level)
+        {
+            var random = new Random(3);
+            return Enumerable.Range(0, (int)(seconds * Rate))
+                .Select(_ => level * (2 * (float)random.NextDouble() - 1))
+                .ToArray();
+        }
+
+        [Fact]
+        public void Dictation_ClearSpeechThatCameBackEmpty_IsTriedAgain()
+        {
+            var audio = Hiss(12, 0.002f);
+            Tone(3, 0.05f).CopyTo(audio, 4 * Rate);
+            var lengths = new List<int>();
+
+            var text = SpeechSplitter.DecodeInPieces(audio, piece =>
+            {
+                lengths.Add(piece.Length);
+                return piece.Length == audio.Length ? "" : "Hello.";
+            }, CancellationToken.None, forTranslation: false);
+
+            text.Should().Be("Hello.");
+            lengths[0].Should().Be(audio.Length, "silence around clear speech can cost words, so it comes second");
+        }
+
+        [Theory]
+        [InlineData(0f)]
+        [InlineData(0.002f)]
+        [InlineData(0.02f)]
+        public void Dictation_HissAlone_IsNotTriedAgain(float level)
+        {
+            int calls = 0;
+
+            var text = SpeechSplitter.DecodeInPieces(
+                Hiss(12, level), _ => ++calls == 1 ? "" : "Thank you.", CancellationToken.None, forTranslation: false);
+
+            text.Should().BeEmpty("the model invents words when it is asked about hiss again and again");
+            calls.Should().Be(1);
+        }
+
+        [Fact]
+        public void Dictation_ShortPieceThatStaysEmpty_IsTriedOnlyOnceMore()
+        {
+            var audio = Hiss(8, 0.002f);
+            Tone(1, 0.05f).CopyTo(audio, 4 * Rate);
+            int calls = 0;
+
+            SpeechSplitter.DecodeInPieces(
+                audio, _ => { calls++; return ""; }, CancellationToken.None, forTranslation: false);
+
+            calls.Should().Be(2, "a third try made the model invent words from doors and chewing");
+        }
+
+        [Fact]
+        public void Dictation_LoudNoiseWithNobodySpeaking_IsNotTriedAgain()
+        {
+            var audio = Hiss(12, 0.002f);
+            Tone(3, 0.05f).CopyTo(audio, 4 * Rate); // a door or a passing car: loud, but no voice
+            int calls = 0;
+
+            var text = SpeechSplitter.DecodeInPieces(
+                audio, _ => ++calls == 1 ? "" : "Thank you.", CancellationToken.None,
+                forTranslation: false, heardSpeech: false);
+
+            text.Should().BeEmpty("words nobody said must not be typed");
+            calls.Should().Be(1);
+        }
+
+        [Fact]
+        public void Dictation_WordsHeardAtOnce_AreKeptEvenWhenTheDetectorHeardNobody()
+        {
+            SpeechSplitter.DecodeInPieces(Tone(12), _ => "Hello.", CancellationToken.None,
+                forTranslation: false, heardSpeech: false).Should().Be("Hello.");
+        }
+
+        [Fact]
+        public void Dictation_KeepsWordsThePersonRepeated()
+        {
+            const string said = "test test test test test test test test test test";
+
+            SpeechSplitter.DecodeInPieces(Tone(12), _ => said, CancellationToken.None, forTranslation: false)
+                .Should().Be(said);
+        }
+
+        [Fact]
+        public void Dictation_AlmostNoAudio_GivesNoTextAndDoesNotThrow()
+        {
+            SpeechSplitter.DecodeInPieces(new float[100], _ => "", CancellationToken.None, forTranslation: false)
+                .Should().BeEmpty();
+        }
+
         [Fact]
         public void DecodeInPieces_StopsBetweenPieces_WhenCancelled()
         {

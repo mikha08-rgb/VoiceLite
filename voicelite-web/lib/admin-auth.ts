@@ -8,9 +8,11 @@ import crypto from 'crypto';
  * Uses constant-time comparison to prevent timing attacks.
  */
 
-export function isAdminAuthenticated(request: NextRequest): boolean {
+export function isAdminAuthenticated(
+  request: NextRequest,
+  adminSecret = process.env.ADMIN_SECRET_TOKEN,
+): boolean {
   const adminToken = request.headers.get('x-admin-token');
-  const adminSecret = process.env.ADMIN_SECRET_TOKEN;
 
   // No token provided or secret not configured
   if (!adminToken || !adminSecret) {

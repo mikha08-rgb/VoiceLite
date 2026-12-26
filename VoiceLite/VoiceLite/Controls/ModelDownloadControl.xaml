@@ -15,12 +15,12 @@
         <TextBlock Name="EngineDescriptionText"
                    Text="VoiceLite needs its speech model, about 490 MB. You download it once. After that, your voice is turned into text on this PC."
                    TextWrapping="Wrap"
-                   Foreground="Gray"
+                   Foreground="#6B6B6B"
                    FontSize="11"
                    Margin="0,0,0,20"/>
 
         <!-- Model List -->
-        <ItemsControl Name="ModelList" Margin="0">
+        <ItemsControl Name="ModelList" Margin="0" IsTabStop="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border BorderBrush="#E0E0E0"
@@ -68,7 +68,7 @@
                                 </StackPanel>
                                 <TextBlock Text="{Binding Description}"
                                            FontSize="11"
-                                           Foreground="Gray"
+                                           Foreground="#6B6B6B"
                                            Margin="0,2,0,0"
                                            TextWrapping="Wrap"/>
                             </StackPanel>
@@ -80,7 +80,7 @@
                                     Content="{Binding ActionButtonText}"
                                     MinWidth="100"
                                     Padding="12,0"
-                                    Height="30"
+                                    MinHeight="30"
                                     Margin="10,0,0,0"
                                     VerticalAlignment="Center"
                                     Visibility="{Binding ActionButtonVisibility}"
@@ -100,13 +100,14 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <ProgressBar Grid.Column="0"
+                                                AutomationProperties.Name="Download progress"
                                                 Height="8"
                                                 Value="{Binding DownloadProgress}"
                                                 Maximum="100"/>
                                     <TextBlock Grid.Column="1"
                                               Text="{Binding DownloadProgressText}"
                                               FontSize="10"
-                                              Foreground="Gray"
+                                              Foreground="#6B6B6B"
                                               Margin="10,0,0,0"
                                               VerticalAlignment="Center"/>
                                 </Grid>

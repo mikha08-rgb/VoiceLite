@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Serialization;
 using System.Windows.Input;
 
@@ -156,6 +157,11 @@ namespace VoiceLite.Models
         {
             if (settings == null)
                 return new Settings();
+
+            // A null list or entry in a hand-edited file would make every dictation fail.
+            settings.TranscriptionHistory = settings.TranscriptionHistory?.Where(x => x != null).ToList() ?? new();
+            settings.CustomShortcuts = settings.CustomShortcuts?.Where(x => x != null).ToList() ?? new();
+            settings.CustomDictionary = settings.CustomDictionary?.Where(x => x != null).ToList() ?? new();
 
             // Validate language code (top 30 language codes retained from the v1 engine + auto-detect)
             var validLanguages = new HashSet<string>

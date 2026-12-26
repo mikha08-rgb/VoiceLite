@@ -249,8 +249,11 @@ namespace VoiceLite.Services
         /// for minutes. An installer that doesn't know /READYFILE ignores it and falls back to
         /// its own wait-then-taskkill of VoiceLite.exe, which is what 2.5.1 relied on anyway.
         /// </summary>
-        public static Task InstallAsync(string installerPath) =>
-            InstallAsync(installerPath, StartInstallerProcess, ShutdownApplication, ReadyPollInterval, GetSetupLogPath());
+        /// <exception cref="UpdateVerificationException">
+        /// The file no longer matches <paramref name="expectedSha256"/>; nothing was started.
+        /// </exception>
+        public static Task InstallAsync(string installerPath, string expectedSha256) =>
+            InstallAsync(installerPath, StartInstallerProcess, ShutdownApplication, ReadyPollInterval, GetSetupLogPath(), expectedSha256);
 
         /// <summary>
         /// Test seam. <paramref name="startInstaller"/> launches the process and returns a probe
@@ -261,10 +264,23 @@ namespace VoiceLite.Services
             Func<ProcessStartInfo, Func<int?>> startInstaller,
             Action shutdown,
             TimeSpan pollInterval,
-            string? logPath)
+            string? logPath,
+            string? expectedSha256 = null)
         {
             if (!File.Exists(installerPath))
                 throw new FileNotFoundException("Installer not found", installerPath);
+
+            // "Install now" can come hours after the download was checked, and any program can write
+            // to the updates folder. So check again, on a handle that keeps the file from being
+            // changed or replaced until the installer has started (it stays open during a UAC prompt).
+            using var locked = new FileStream(installerPath, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, useAsync: true);
+            if (expectedSha256 != null &&
+                !string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(locked)), expectedSha256, StringComparison.OrdinalIgnoreCase))
+            {
+                ErrorLogger.LogWarning("UpdateInstaller: the installer changed after it was verified - not starting it");
+                throw new UpdateVerificationException(
+                    "The downloaded installer was changed after it was checked, so it was not started. Try again to download it once more.");
+            }
 
             var dir = Path.GetDirectoryName(Path.GetFullPath(installerPath)) ?? string.Empty;
 

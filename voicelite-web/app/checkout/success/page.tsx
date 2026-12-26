@@ -12,9 +12,9 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
     <Shell>
       <section className="card">
         <h1>Thanks for buying VoiceLite Pro</h1>
-        <p>Your license key is on its way to the email you used at checkout.</p>
+        <p>Your license key and receipt are on their way to the email you used at checkout.</p>
         <ol>
-          <li><span>Find the email with your key. It usually arrives in a minute or two.</span></li>
+          <li><span>Find the email with your key and receipt. It usually arrives in a minute or two.</span></li>
           <li><span>Open VoiceLite. If you don&apos;t have it yet, download it below.</span></li>
           <li><span>Go to Settings, then Account, paste your key and click Activate.</span></li>
           <li><span>Your word list is in Settings, under Dictionary. For translation, go to Settings, then Transcription, turn on Translate my speech to English, pick your language, click Install translation model (about 154 MB), then click Save.</span></li>
@@ -23,7 +23,7 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
           <a className="btn" href={`/api/download?version=${CURRENT_VERSION}`}>Download for Windows</a>
           <Link className="btn line" href="/">Back to the home page</Link>
         </div>
-        <p>No email? Check your spam folder, or <Link href="/retrieve">have the key sent again</Link>. For anything else, write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</p>
+        <p>No email? Check your spam folder, or <Link href="/retrieve">have the key sent again</Link>. If you typed the wrong email at checkout, or need anything else, write to <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>{order ? ' and include the order number below' : ''}.</p>
         {order && <p className="small">Order {order}</p>}
       </section>
     </Shell>

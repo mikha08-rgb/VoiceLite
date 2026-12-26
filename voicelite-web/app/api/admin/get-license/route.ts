@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
-import { describeError } from '@/lib/logger';
+import { describeError, logger } from '@/lib/logger';
 import { normalizeEmail } from '@/lib/email-address';
-import { usableLicensesOf } from '@/lib/licensing';
+import { recordLicenseEvent, usableLicensesOf } from '@/lib/licensing';
 
 // Temporary admin endpoint to get license by email
 export async function POST(request: NextRequest) {
@@ -44,6 +44,18 @@ export async function POST(request: NextRequest) {
         email: license.email,
         licenseKey: license.licenseKey,
       });
+      if (emailResult.success) {
+        // Lets the sales check see that the buyer got the key after all.
+        try {
+          await recordLicenseEvent(license.id, 'email_sent', {
+            messageId: emailResult.messageId,
+            email: license.email,
+            manual: true,
+          });
+        } catch (error) {
+          logger.error('License email was sent but could not be recorded', error, { licenseId: license.id });
+        }
+      }
     }
 
     return NextResponse.json({

@@ -142,6 +142,42 @@ namespace VoiceLite.Tests.Services
             result.Should().NotContain("umm");
         }
 
+        [Theory]
+        [InlineData("a", "El año que viene.")]                                          // "año"
+        [InlineData("кот", "Man, который here.")] // "кот" in "который"
+        public void Process_DoesNotReplaceInsideWordsWithAccentsOrOtherAlphabets(string spoken, string text)
+        {
+            TextPostProcessor.Process(text, customDictionary: Dict((spoken, "X"))).Should().Be(text);
+        }
+
+        [Fact]
+        public void Process_MatchesCapitalI_OnATurkishPc()
+        {
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+                TextPostProcessor.Process("Invoice sent.", customDictionary: Dict(("invoice", "INV-1")))
+                    .Should().Be("INV-1 sent.");
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
+        [Fact]
+        public void Process_ThousandsOfEntries_DoNotOverflowTheStack()
+        {
+            // Runs on a small stack: an overflow there ends the test run, as it ended the app.
+            var dict = Dict(Enumerable.Range(0, 5000).Select(i => ($"word{i} phrase", $"W{i}")).ToArray());
+            string? result = null;
+            var thread = new Thread(() => result = TextPostProcessor.Process("Say word4999 phrase now.", customDictionary: dict), 256 * 1024);
+            thread.Start();
+            thread.Join();
+            result.Should().Be("Say W4999 now.");
+        }
+
         [Fact]
         public async Task Process_IsThreadSafe_WithCustomDictionary()
         {

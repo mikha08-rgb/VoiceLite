@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
-import { LicenseType } from '@prisma/client';
+import { LicenseStatus, LicenseType } from '@prisma/client';
 import { sendLicenseEmail } from '@/lib/emails/license-email';
 import { upsertLicenseFromStripe, recordLicenseEvent } from '@/lib/licensing';
 import { isAdminAuthenticated } from '@/lib/admin-auth';
+import { prisma } from '@/lib/prisma';
 import { describeError, logger } from '@/lib/logger';
 import { normalizeEmail } from '@/lib/email-address';
 
@@ -41,11 +42,20 @@ export async function POST(request: NextRequest) {
       paymentIntentId,
     });
 
+    // The upsert below would set a refunded license back to ACTIVE.
+    const existing = await prisma.license.findUnique({ where: { stripePaymentIntentId: paymentIntentId } });
+    if (existing && existing.status !== LicenseStatus.ACTIVE) {
+      return NextResponse.json(
+        { success: false, error: `This payment already has a license, and it is ${existing.status}. Nothing was changed.` },
+        { status: 409 }
+      );
+    }
+
     // Create license in database
     const license = await upsertLicenseFromStripe({
       email,
       type: LicenseType.LIFETIME,
-      stripeCustomerId: customerId || 'manual',
+      stripeCustomerId: customerId || existing?.stripeCustomerId || 'manual',
       stripePaymentIntentId: paymentIntentId,
     });
 

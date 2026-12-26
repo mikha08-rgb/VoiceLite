@@ -431,6 +431,35 @@ John Doe";
             result3.Should().Be("by the way!");
         }
 
+        [Theory]
+        [InlineData("C++", "I write C++ daily.", "I write X daily.")]
+        [InlineData("what's up?", "Hey, what's up?", "Hey, X")]
+        [InlineData("#todo", "See #todo now.", "See X now.")]
+        [InlineData(".com", "Visit example.com today.", "Visit exampleX today.")]
+        [InlineData("-", "A well-known fact.", "A wellXknown fact.")]
+        public void ProcessShortcuts_TriggerStartsOrEndsWithASymbol_Replaces(string trigger, string text, string expected)
+        {
+            _settings.CustomShortcuts.Add(new CustomShortcut { Trigger = trigger, Replacement = "X" });
+
+            _service.ProcessShortcuts(text).Should().Be(expected);
+        }
+
+        [Fact]
+        public void ProcessShortcuts_OnATurkishPc_MatchesCapitalI()
+        {
+            _settings.CustomShortcuts.Add(new CustomShortcut { Trigger = "insert date", Replacement = "X" });
+            var before = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+                _service.ProcessShortcuts("Insert date here.").Should().Be("X here.");
+            }
+            finally
+            {
+                System.Globalization.CultureInfo.CurrentCulture = before;
+            }
+        }
+
         [Fact]
         public void ProcessShortcuts_WithRegexSpecialCharacters_EscapesCorrectly()
         {

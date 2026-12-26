@@ -205,6 +205,13 @@ jobs:
         echo "Downloading VC++ Redistributable..."
         Invoke-WebRequest -Uri $vcRedistUrl -OutFile $vcRedistPath
 
+        # Setup runs this file on customers' PCs, so refuse anything Microsoft did not sign.
+        $signature = Get-AuthenticodeSignature $vcRedistPath
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(,|$)') {
+          Write-Host "ERROR: vc_redist.x64.exe has no valid Microsoft signature ($($signature.Status))" -ForegroundColor Red
+          exit 1
+        }
+
         $sizeInMB = [math]::Round((Get-Item $vcRedistPath).Length / 1MB, 2)
         echo "Downloaded VC++ Redistributable ($sizeInMB MB)"
 
@@ -284,7 +291,9 @@ jobs:
         }
 
     - name: Create GitHub Release
-      uses: softprops/action-gh-release@v2
+      # Pinned to a commit: this action can publish installers that the in-app updater
+      # runs on every customer's PC, and a tag such as v2 can be moved by its owner.
+      uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
       with:
         tag_name: v${{ steps.version.outputs.VERSION }}
         name: VoiceLite v${{ steps.version.outputs.VERSION }}

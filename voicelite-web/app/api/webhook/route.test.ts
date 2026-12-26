@@ -22,6 +22,14 @@ type MockState = {
   licenseEvents: Array<{ type: string; licenseId: string }>;
 };
 
+type SentEmail = { to: string; html: string; text: string };
+
+// Every Stripe API call of the route lands here, so no test reaches the network.
+const stripeHttp = Object.getPrototypeOf(Stripe.createNodeHttpClient());
+const RECEIPT_URL = 'https://pay.stripe.com/receipts/payment/test';
+let stripeCalls: string[] = [];
+let stripeAnswer: () => Promise<object>;
+
 function makeEvent(type: string, object: Record<string, unknown>, id: string): Stripe.Event {
   return {
     id,
@@ -142,8 +150,8 @@ function lifetimeCheckout(id: string, overrides: Record<string, unknown> = {}): 
 }
 
 // Lets the license email go out for real up to the HTTP call, which is captured here.
-function captureEmails(t: TestContext, state: MockState): Array<{ to: string }> {
-  const sent: Array<{ to: string }> = [];
+function captureEmails(t: TestContext, state: MockState): SentEmail[] {
+  const sent: SentEmail[] = [];
   process.env.RESEND_API_KEY = 're_route_test';
   process.env.RESEND_FROM_EMAIL = 'VoiceLite <test@example.com>';
   t.after(() => {
@@ -170,6 +178,16 @@ function seedClaim(state: MockState, eventId: string, ageMs: number) {
 test.before(() => {
   process.env.STRIPE_SECRET_KEY = 'sk_test_route';
   process.env.STRIPE_WEBHOOK_SECRET = WEBHOOK_SECRET;
+  stripeHttp.makeRequest = async (_host: string, _port: string, path: string) => {
+    stripeCalls.push(path);
+    const json = await stripeAnswer();
+    return { getStatusCode: () => 200, getHeaders: () => ({}), getRawResponse: () => ({}), toJSON: async () => json };
+  };
+});
+
+test.beforeEach(() => {
+  stripeCalls = [];
+  stripeAnswer = async () => ({ id: 'pi_test', latest_charge: { id: 'ch_test', receipt_url: RECEIPT_URL } });
 });
 
 test('duplicate delivery fulfills once and returns the cached result', async () => {
@@ -335,6 +353,94 @@ test('checkout retry keeps a hand-corrected email and sends the key there', asyn
   assert.deepEqual(lookups, [{ stripePaymentIntentId: 'pi_evt_corrected' }]);
   assert.equal(state.licenseUpserts, 0);
   assert.deepEqual(sent.map(mail => mail.to), ['corrected@example.com']);
+});
+
+test('the key email of a new purchase carries one receipt, also when the event is delivered twice', async (t) => {
+  const state = installPrismaMocks();
+  const sent = captureEmails(t, state);
+  const event = lifetimeCheckout('evt_receipt', { currency: 'usd' });
+  event.created = Date.UTC(2026, 11, 25, 12) / 1000;
+
+  assert.equal((await POST(makeRequest(event))).status, 200);
+  assert.equal((await POST(makeRequest(event))).status, 200);
+
+  assert.equal(sent.length, 1);
+  for (const body of [sent[0].html, sent[0].text]) {
+    for (const part of ['VL-TESTXX-TESTXX-TESTXX', '$20.00', 'December 25, 2026 (UTC)', 'cs_evt_receipt', RECEIPT_URL]) {
+      assert.ok(body.includes(part), part);
+    }
+  }
+  assert.equal(stripeCalls.length, 1);
+  assert.ok(stripeCalls[0].startsWith('/v1/payment_intents/pi_evt_receipt?'));
+});
+
+for (const [name, answer] of [
+  ['fails', async () => { throw new Error('Stripe is down'); }],
+  ['never answers', () => new Promise<object>(() => {})],
+  ['has no charge', async () => ({ id: 'pi_test', latest_charge: null })],
+] as const) {
+  test(`the key and the amount paid still go out when the Stripe receipt lookup ${name}`, async (t) => {
+    const state = installPrismaMocks();
+    const sent = captureEmails(t, state);
+    stripeAnswer = answer;
+    const started = Date.now();
+
+    const response = await POST(makeRequest(lifetimeCheckout(`evt_receipt_${name}`, { currency: 'usd' })));
+
+    assert.equal(response.status, 200);
+    assert.ok(Date.now() - started < 5000);
+    assert.equal(stripeCalls.length, 1);
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].text.includes('VL-TESTXX-TESTXX-TESTXX'));
+    assert.ok(sent[0].text.includes('$20.00'));
+    assert.ok(!sent[0].html.includes('pay.stripe.com'));
+  });
+}
+
+test('an amount that cannot be shown correctly is left out and the key still goes out', async (t) => {
+  const state = installPrismaMocks();
+  const sent = captureEmails(t, state);
+
+  // Paid in the buyer's own currency: amount_total is then not what the card was charged.
+  await POST(makeRequest(lifetimeCheckout('evt_local_currency', {
+    currency: 'usd', presentment_details: { presentment_amount: 1850, presentment_currency: 'eur' },
+  })));
+  state.licenseEvents.length = 0;
+  await POST(makeRequest(lifetimeCheckout('evt_bad_currency', { currency: '?' })));
+
+  assert.equal(sent.length, 2);
+  for (const mail of sent) {
+    assert.ok(mail.text.includes('VL-TESTXX-TESTXX-TESTXX'));
+    assert.ok(!mail.text.includes('Total paid'));
+  }
+  assert.ok(sent[0].text.includes(RECEIPT_URL));
+});
+
+test('a free promo order gets a $0.00 receipt without asking Stripe', async (t) => {
+  const state = installPrismaMocks();
+  const sent = captureEmails(t, state);
+
+  await POST(makeRequest(lifetimeCheckout('evt_free', { payment_intent: null, amount_total: 0, currency: 'usd' })));
+
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].text.includes('Total paid: $0.00'));
+  assert.equal(stripeCalls.length, 0);
+});
+
+test('a delivered key email is not sent again when only noting it in the database fails', async (t) => {
+  const state = installPrismaMocks();
+  const sent = captureEmails(t, state);
+  const db = prisma as any;
+  const record = db.licenseEvent.create;
+  db.licenseEvent.create = async (args: any) => {
+    if (args.data.type === 'email_sent') throw new Error('database unavailable');
+    return record(args);
+  };
+  const event = lifetimeCheckout('evt_unrecorded_email');
+
+  assert.equal((await POST(makeRequest(event))).status, 200);
+  assert.equal((await POST(makeRequest(event))).status, 200);
+  assert.equal(sent.length, 1);
 });
 
 test('replay of a completed event returns 200 however old it is', async (t) => {

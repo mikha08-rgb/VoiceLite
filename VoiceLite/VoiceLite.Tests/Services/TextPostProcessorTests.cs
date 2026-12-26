@@ -120,8 +120,26 @@ namespace VoiceLite.Tests.Services
         public void Process_SentenceInitialCapitalization_PreservesRestOfWord()
         {
             // CapitalizeFirst must not lowercase the tail of the word.
-            var result = TextPostProcessor.Process("mRNA vaccines work");
-            result.Should().StartWith("MRNA");
+            var result = TextPostProcessor.Process("aNNA works");
+            result.Should().StartWith("aNNA");
+        }
+
+        [Theory]
+        [InlineData("3rd place is fine.")]                  // was "3Rd"
+        [InlineData("See you then. 10am works.")]           // was "10Am"
+        [InlineData("1980s music is good.")]                // was "1980S"
+        [InlineData("iPhone sales rose. eBay is fine.")]    // was "IPhone", "EBay"
+        [InlineData("mRNA-based vaccines work.")]           // was "MRNA-based"
+        public void Process_SentenceStart_LeavesNumbersAndModelCasingAlone(string text)
+        {
+            TextPostProcessor.Process(text).Should().Be(text);
+        }
+
+        [Fact]
+        public void Process_SentenceStart_StillCapitalizesOrdinaryWords()
+        {
+            TextPostProcessor.Process("non-English words. (hello) there. ¿cómo estás?")
+                .Should().Be("Non-English words. (Hello) there. ¿Cómo estás?");
         }
 
         [Theory]

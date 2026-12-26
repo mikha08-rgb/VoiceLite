@@ -1,18 +1,7 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import "@/lib/env-validation"; // Validate environment on app startup
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "VoiceLite: dictation for Windows that runs on your PC",
@@ -21,12 +10,11 @@ export const metadata: Metadata = {
   creator: "VoiceLite",
   publisher: "VoiceLite",
   metadataBase: new URL("https://voicelite.app"),
+  // No title or description in openGraph and twitter: Next.js fills in each page's own.
   openGraph: {
-    title: "VoiceLite: dictation for Windows that runs on your PC",
-    description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
     type: "website",
     locale: "en_US",
-    url: "https://voicelite.app",
+    url: "./", // the page being shared
     siteName: "VoiceLite",
     images: [
       {
@@ -39,8 +27,6 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "VoiceLite: dictation for Windows that runs on your PC",
-    description: "Dictation for Windows. Press a key, talk, and VoiceLite types what you said into whatever app you're in. It runs on your own PC, with no account.",
     images: ["/og-image.png"],
     creator: "@voicelite",
   },
@@ -68,7 +54,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className="antialiased">
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

@@ -70,6 +70,17 @@ namespace VoiceLite.Tests
         }
 
         [Fact]
+        public void ReleaseYml_ThirdPartyActions_ArePinnedToACommit()
+        {
+            // The release job can publish installers that every customer's updater then runs.
+            var uses = Regex.Matches(ReleaseYml(), @"uses:\s*(\S+)").Select(m => m.Groups[1].Value)
+                .Where(action => !action.StartsWith("actions/", StringComparison.Ordinal)).ToList();
+
+            uses.Should().NotBeEmpty();
+            uses.Should().OnlyContain(action => Regex.IsMatch(action, "@[0-9a-f]{40}$"));
+        }
+
+        [Fact]
         public void ReleaseYml_RenderedBody_ParsesWithShippedExtractor()
         {
             var body = Render(ReleaseBodyTemplate(ReleaseYml()), HashBlock("VoiceLite-Setup-9.9.9.exe", HashB));
