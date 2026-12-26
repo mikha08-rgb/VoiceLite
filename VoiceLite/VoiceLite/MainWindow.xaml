@@ -52,7 +52,7 @@
                 <TextBlock x:Name="HotkeyDisplay"
                           Text="Ctrl+Alt+Space"
                           FontSize="13"
-                          Foreground="#7A7A7A"/>
+                          Foreground="#6B6B6B"/>
             </StackPanel>
             <!-- A button that looks like a link, so Tab and Enter reach it. It shows and hides with its text. -->
             <Button Grid.Row="1" Grid.ColumnSpan="2"

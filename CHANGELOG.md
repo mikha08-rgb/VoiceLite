@@ -16,6 +16,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Custom Dictionary entries no longer change part of a longer word in languages with accents or other alphabets, such as "a" inside "año".
 - Text Shortcuts and Custom Dictionary entries with an "i" in them now also match a capital "I" on Turkish PCs.
 - A very large Custom Dictionary no longer closes VoiceLite, and an empty entry in the settings file no longer stops dictation.
+- **The Tab key no longer becomes your hotkey by accident.** Moving through Settings with Tab stopped at the hotkey box and changed your hotkey. Tab and Shift+Tab now move on.
+- **Adding a text shortcut:** the bottom of letters such as y and g is no longer cut off, the window says why Save is off, and Esc closes it.
+- "Too short" now tells you to press, talk and press again when that is how your hotkey works. It used to tell everyone to hold the key.
+- Settings and the shortcut window now fit on small screens with large scaling, so Save stays in view.
+- "Model not installed" and the hotkey hint in Settings are no longer cut off. Gray, orange and green text is darker and easier to read.
+- Messages about the microphone, the translation download and a hotkey used by another app are in plainer words. Screen readers now name the boxes and lists in Settings and in the shortcut window.
 
 ## [2.5.6] - 2026-12-25
 

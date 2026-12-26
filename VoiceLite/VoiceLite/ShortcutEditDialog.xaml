@@ -7,8 +7,9 @@
         Title="Custom Shortcut" Height="500" Width="600"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResize"
-        MinHeight="450"
+        MinHeight="400"
         MinWidth="550"
+        FocusManager.FocusedElement="{Binding ElementName=TriggerTextBox}"
         WindowStyle="SingleBorderWindow">
     <Grid>
         <Grid.RowDefinitions>
@@ -41,16 +42,17 @@
                         <TextBlock Text="This is what you'll say out loud. Can be a single word or multiple words."
                                    Margin="0,0,0,5"
                                    FontSize="12"
-                                   Foreground="#7F8C8D"
+                                   Foreground="#6B6B6B"
                                    TextWrapping="Wrap"/>
                         <TextBlock Text="Examples: 'my email' or 'btw' or 'my full address'"
                                    Margin="0,0,0,12"
                                    FontSize="11"
-                                   Foreground="#95A5A6"
+                                   Foreground="#6B6B6B"
                                    FontStyle="Italic"/>
                         <TextBox Name="TriggerTextBox"
-                                 Height="45"
-                                 Padding="15,12"
+                                 AutomationProperties.Name="What you say"
+                                 MinHeight="45"
+                                 Padding="15,0"
                                  FontSize="15"
                                  VerticalContentAlignment="Center"
                                  BorderBrush="#BDC3C7"
@@ -75,14 +77,15 @@
                         <TextBlock Text="This text will replace your trigger phrase. Can be as long as you want."
                                    Margin="0,0,0,5"
                                    FontSize="12"
-                                   Foreground="#7F8C8D"
+                                   Foreground="#6B6B6B"
                                    TextWrapping="Wrap"/>
                         <TextBlock Text="Examples: 'john@example.com' or 'by the way' or '123 Main St, NY 10001'"
                                    Margin="0,0,0,12"
                                    FontSize="11"
-                                   Foreground="#95A5A6"
+                                   Foreground="#6B6B6B"
                                    FontStyle="Italic"/>
                         <TextBox Name="ReplacementTextBox"
+                                 AutomationProperties.Name="What appears"
                                  MinHeight="80"
                                  MaxHeight="150"
                                  Padding="15,12"
@@ -108,20 +111,31 @@
 
         <!-- Footer Buttons -->
         <Border Grid.Row="2" Background="#F5F5F5" Padding="20,15" BorderBrush="#E0E0E0" BorderThickness="0,1,0,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button Name="CancelButton"
                         Content="Cancel"
-                        Width="80"
-                        Height="32"
+                        IsCancel="True"
+                        MinWidth="80"
+                        MinHeight="32"
                         Margin="0,0,10,0"
                         Click="CancelButton_Click"/>
                 <Button Name="SaveButton"
                         Content="Save"
-                        Width="80"
-                        Height="32"
+                        IsDefault="True"
+                        MinWidth="80"
+                        MinHeight="32"
                         IsEnabled="False"
                         Click="SaveButton_Click"/>
             </StackPanel>
+            <!-- Why Save is off. Only once both boxes are filled in: an empty box explains itself. -->
+            <TextBlock Name="ProblemText"
+                       Foreground="#C62828"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"
+                       Margin="0,0,15,0"/>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

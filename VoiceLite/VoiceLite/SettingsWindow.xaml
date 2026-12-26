@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="VoiceLite Settings"
         Width="780" Height="560"
-        MinWidth="700" MinHeight="480"
+        MinWidth="700" MinHeight="400"
         WindowStartupLocation="CenterOwner"
         Background="#F8F9FA"
         FontFamily="Segoe UI" FontSize="13"
@@ -15,10 +15,10 @@
     <Window.Resources>
         <SolidColorBrush x:Key="AccentBrush" Color="#4169E1"/>
         <SolidColorBrush x:Key="TextBrush" Color="#2B2B2B"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#7A7A7A"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#6B6B6B"/>
         <SolidColorBrush x:Key="LineBrush" Color="#E0E0E0"/>
         <SolidColorBrush x:Key="DangerBrush" Color="#D32F2F"/>
-        <SolidColorBrush x:Key="OkBrush" Color="#27AE60"/>
+        <SolidColorBrush x:Key="OkBrush" Color="#1B7A41"/>
 
         <!-- Left navigation -->
         <Style x:Key="NavTab" TargetType="TabItem">
@@ -156,8 +156,9 @@
                         <TextBlock Text="Hotkey &amp; mode" Style="{StaticResource SectionTitle}"/>
 
                         <TextBlock Text="Record hotkey" Style="{StaticResource Label}" Margin="0,0,0,6"/>
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <TextBox Name="HotkeyBox"
+                                     AutomationProperties.Name="Record hotkey"
                                      Width="220" Height="34"
                                      IsReadOnly="True"
                                      Cursor="Hand"
@@ -174,7 +175,7 @@
                                        VerticalAlignment="Center"
                                        Margin="12,0,0,0"
                                        Visibility="Collapsed"/>
-                        </StackPanel>
+                        </DockPanel>
                         <TextBlock Text="Click the box, then press a key combination. A single key such as Left Ctrl or CapsLock works too."
                                    Style="{StaticResource Hint}"/>
                         <TextBlock Name="HotkeyErrorText"
@@ -182,8 +183,8 @@
                                    Style="{StaticResource Alert}"/>
 
                         <TextBlock Text="Recording mode" Style="{StaticResource Label}"/>
-                        <RadioButton Name="ToggleRadio" GroupName="Mode" Content="Toggle — press once to start, press again to stop" IsChecked="True"/>
-                        <RadioButton Name="PushToTalkRadio" GroupName="Mode" Content="Push-to-talk — hold the key while you speak"/>
+                        <RadioButton Name="ToggleRadio" GroupName="Mode" Content="Toggle: press once to start, press again to stop" IsChecked="True"/>
+                        <RadioButton Name="PushToTalkRadio" GroupName="Mode" Content="Push-to-talk: hold the key while you speak"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -197,6 +198,7 @@
                         <TextBlock Text="Input device" Style="{StaticResource Label}" Margin="0,0,0,6"/>
                         <StackPanel Orientation="Horizontal">
                             <ComboBox Name="MicrophoneComboBox"
+                                      AutomationProperties.Name="Input device"
                                       Width="340" Height="30"
                                       DisplayMemberPath="Name"
                                       VerticalContentAlignment="Center"
@@ -211,7 +213,7 @@
                             <Border Name="LevelBar" Width="0" HorizontalAlignment="Left"
                                     Background="{StaticResource OkBrush}" CornerRadius="4"/>
                         </Border>
-                        <TextBlock Text="Say something — the bar should move." Style="{StaticResource Hint}"/>
+                        <TextBlock Text="Say something. The bar should move." Style="{StaticResource Hint}"/>
                         <TextBlock Name="MicStatusText" Style="{StaticResource Alert}"/>
 
                         <TextBlock Text="Audio processing" Style="{StaticResource Label}"/>
@@ -227,9 +229,9 @@
                         <TextBlock Text="Transcription" Style="{StaticResource SectionTitle}"/>
 
                         <TextBlock Text="Quality" Style="{StaticResource Label}" Margin="0,0,0,0"/>
-                        <RadioButton Name="PresetSpeedRadio" GroupName="Preset" Content="Speed — fastest, fine for short notes and commands"/>
-                        <RadioButton Name="PresetBalancedRadio" GroupName="Preset" Content="Balanced — recommended" IsChecked="True"/>
-                        <RadioButton Name="PresetAccuracyRadio" GroupName="Preset" Content="Accuracy — best quality, slightly slower"/>
+                        <RadioButton Name="PresetSpeedRadio" GroupName="Preset" Content="Speed: fastest, fine for short notes and commands"/>
+                        <RadioButton Name="PresetBalancedRadio" GroupName="Preset" Content="Balanced: recommended" IsChecked="True"/>
+                        <RadioButton Name="PresetAccuracyRadio" GroupName="Preset" Content="Accuracy: best quality, slightly slower"/>
                         <TextBlock Text="Applies from your next recording." Style="{StaticResource Hint}"/>
 
                         <StackPanel Name="TranslationPanel">
@@ -238,18 +240,18 @@
                                       Content="Translate my speech to English"
                                       Checked="TranslateToEnglishCheckBox_Changed"
                                       Unchecked="TranslateToEnglishCheckBox_Changed"/>
-                            <StackPanel Name="TranslationOptionsPanel" Orientation="Horizontal" Margin="22,8,0,0" IsEnabled="False">
+                            <WrapPanel Name="TranslationOptionsPanel" Margin="22,4,0,0" IsEnabled="False">
                                 <TextBlock Text="Spoken language" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <ComboBox Name="TranslationSourceLanguageComboBox" Width="140" Height="28" VerticalContentAlignment="Center">
+                                <ComboBox Name="TranslationSourceLanguageComboBox" AutomationProperties.Name="Spoken language" Width="140" Height="28" Margin="0,4" VerticalContentAlignment="Center">
                                     <ComboBoxItem Content="Spanish" Tag="es" IsSelected="True"/>
                                     <ComboBoxItem Content="French" Tag="fr"/>
                                     <ComboBoxItem Content="German" Tag="de"/>
                                 </ComboBox>
                                 <Button Name="InstallTranslationModelButton" Content="Install translation model"
-                                        Style="{StaticResource FlatButton}" Margin="12,0,8,0"
+                                        Style="{StaticResource FlatButton}" Margin="12,4,8,4"
                                         Click="InstallTranslationModelButton_Click"/>
-                                <TextBlock Name="TranslationModelStatusText" VerticalAlignment="Center" FontSize="12"/>
-                            </StackPanel>
+                                <TextBlock Name="TranslationModelStatusText" VerticalAlignment="Center" FontSize="12" Margin="0,4"/>
+                            </WrapPanel>
                             <TextBlock Text="Runs on this computer with a separate ~154 MB model. VoiceLite types the English translation instead of the original transcript."
                                        Style="{StaticResource Hint}"/>
                         </StackPanel>
@@ -282,7 +284,7 @@
                                     <GridViewColumn Header="On" Width="50">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
-                                                <CheckBox IsChecked="{Binding IsEnabled}" IsHitTestVisible="False" Margin="0"/>
+                                                <CheckBox AutomationProperties.Name="On" IsChecked="{Binding IsEnabled}" IsHitTestVisible="False" Margin="0"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>

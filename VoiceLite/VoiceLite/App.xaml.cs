@@ -43,7 +43,7 @@ namespace VoiceLite
                 {
                     // Running instance predates the show-window signal.
                     MessageBox.Show(
-                        "VoiceLite is already running — check the system tray.",
+                        "VoiceLite is already running. Look for its icon next to the clock.",
                         "VoiceLite", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 Shutdown(0);
@@ -378,7 +378,7 @@ namespace VoiceLite
                 "isn't installed, or was blocked by antivirus during VoiceLite setup.\n\n" +
                 "Click OK to open the Microsoft download page. Install the redistributable, " +
                 "then relaunch VoiceLite.",
-                "VoiceLite — Missing Visual C++ Runtime",
+                "VoiceLite: Missing Visual C++ Runtime",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Error);
 

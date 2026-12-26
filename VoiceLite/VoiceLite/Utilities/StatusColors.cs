@@ -8,19 +8,19 @@ namespace VoiceLite.Utilities
     public static class StatusColors
     {
         /// <summary>
-        /// Red color for recording state (#E74C3C)
+        /// Red color for recording state (#C0392B)
         /// </summary>
-        public static readonly Color Recording = Color.FromRgb(231, 76, 60);
+        public static readonly Color Recording = Color.FromRgb(192, 57, 43);
 
         /// <summary>
-        /// Orange color for processing/transcribing state (#F39C12)
+        /// Orange color for processing/transcribing state (#B45309)
         /// </summary>
-        public static readonly Color Processing = Color.FromRgb(243, 156, 18);
+        public static readonly Color Processing = Color.FromRgb(180, 83, 9);
 
         /// <summary>
-        /// Green color for ready/success state (#27AE60)
+        /// Green color for ready/success state (#1B7A41)
         /// </summary>
-        public static readonly Color Ready = Color.FromRgb(39, 174, 96);
+        public static readonly Color Ready = Color.FromRgb(27, 122, 65);
 
         /// <summary>
         /// Gray color for inactive/cancelled state

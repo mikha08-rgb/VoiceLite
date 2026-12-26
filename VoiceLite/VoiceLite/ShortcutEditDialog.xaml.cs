@@ -26,6 +26,7 @@ namespace VoiceLite
         public ShortcutEditDialog(List<CustomShortcut> existingShortcuts)
         {
             InitializeComponent();
+            Height = SettingsWindow.FitHeight(Height, SystemParameters.WorkArea.Height);
             _existingShortcuts = existingShortcuts ?? new List<CustomShortcut>();
             _originalTrigger = null;
             Shortcut = new CustomShortcut();
@@ -104,11 +105,14 @@ namespace VoiceLite
 
             var validationError = ValidateShortcut(trigger, replacement);
 
+            bool bothFilledIn = trigger.Length > 0 && !string.IsNullOrWhiteSpace(replacement);
+            ProblemText.Text = bothFilledIn ? validationError ?? string.Empty : string.Empty;
+            TriggerTextBox.BorderBrush = new SolidColorBrush(Color.FromRgb(0xBD, 0xC3, 0xC7)); // Default
+            ReplacementTextBox.BorderBrush = new SolidColorBrush(Color.FromRgb(0xBD, 0xC3, 0xC7));
+
             if (string.IsNullOrEmpty(validationError))
             {
                 SaveButton.IsEnabled = true;
-                TriggerTextBox.BorderBrush = new SolidColorBrush(Color.FromRgb(0xBD, 0xC3, 0xC7)); // Default
-                ReplacementTextBox.BorderBrush = new SolidColorBrush(Color.FromRgb(0xBD, 0xC3, 0xC7));
             }
             else
             {
@@ -158,7 +162,7 @@ namespace VoiceLite
             );
 
             if (isDuplicate)
-                return $"A shortcut with trigger '{trigger}' already exists.";
+                return $"You already have a shortcut with the trigger '{trigger}'. Use a different trigger, or edit that one.";
 
             // A replacement may contain its own trigger ("John" to "John Smith"): CustomShortcutService
             // runs each shortcut once over the text and never rescans what it inserted.
