@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Quiet recordings no longer come back empty.** With a soft voice and a little background hiss, VoiceLite could return nothing for a whole recording. It now tries again when it heard someone speak but got no words.
+- If you record and say nothing, sounds in the room such as a street, a fan or an office are not tried again, because that could type words nobody said.
 - Long recordings are now worked through in short pieces, as translation already was, so your text appears sooner and sentences are less likely to go missing.
 
 ## [2.5.6] - 2026-12-25

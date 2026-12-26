@@ -374,7 +374,7 @@ namespace VoiceLite.Services
         }
 
         // Backward compatibility overload.
-        public async Task<string> TranscribeAsync(string audioFilePath)
+        public async Task<string> TranscribeAsync(string audioFilePath, bool heardSpeech = true)
         {
             if (!ValidateAudioFile(audioFilePath))
                 return string.Empty;
@@ -389,7 +389,8 @@ namespace VoiceLite.Services
                 fileStream,
                 modelDir,
                 translateToEnglish,
-                settings.TranslationSourceLanguage);
+                settings.TranslationSourceLanguage,
+                heardSpeech);
         }
 
         public async Task<string> TranscribeAsync(string audioFilePath, string modelDir)
@@ -409,7 +410,8 @@ namespace VoiceLite.Services
             Stream audioStream,
             string? modelDir = null,
             bool translateToEnglish = false,
-            string translationSourceLanguage = "es")
+            string translationSourceLanguage = "es",
+            bool heardSpeech = true)
         {
             if (isDisposed)
                 throw new ObjectDisposedException(nameof(TranscriptionService));
@@ -506,7 +508,7 @@ namespace VoiceLite.Services
                     }
 
                     return SpeechSplitter.DecodeInPieces(
-                        samples, Decode, linkedCts.Token, forTranslation: translateToEnglish);
+                        samples, Decode, linkedCts.Token, forTranslation: translateToEnglish, heardSpeech);
                 }, linkedCts.Token).ConfigureAwait(false);
 
                 rawResult = rawResult.Trim();

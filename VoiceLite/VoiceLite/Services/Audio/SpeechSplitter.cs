@@ -28,7 +28,8 @@ namespace VoiceLite.Services.Audio
         // with 0.6 s for 1. It returned nothing for noise either way, so retrying invents no text.
         // Parakeet returns nothing for some quiet recordings with a little hiss in them, whole
         // 30 s takes at a time, and these retries bring the words back. Out of hiss alone it does
-        // invent text ("Thank you."), so there only pieces louder than the background are retried.
+        // invent text ("Thank you."), so there only pieces louder than the background are retried,
+        // and none when the speech detector heard nobody: a fan, a street or a door is loud too.
         internal static readonly int[] PaddingsTried = { SampleRate * 6 / 10, SampleRate * 3 / 10, 0 };
 
         // Parakeet gets the plain piece first: with silence around it, it dropped a phrase from
@@ -70,7 +71,7 @@ namespace VoiceLite.Services.Audio
         /// </summary>
         internal static string DecodeInPieces(
             float[] samples, Func<float[], string> decode, CancellationToken cancellationToken,
-            bool forTranslation = true)
+            bool forTranslation = true, bool heardSpeech = true)
         {
             var pieces = Split(samples);
             var texts = new List<string>[pieces.Count];
@@ -87,6 +88,7 @@ namespace VoiceLite.Services.Audio
                 else DecodePiece(piece, decode, texts[i], cancellationToken, forTranslation, first);
             }
 
+            if (!heardSpeech && !forTranslation) empty.Clear();
             foreach (int i in WorthRetrying(samples, pieces, empty, forTranslation ? QuietPiecesRetried : 0))
                 DecodePiece(Audio(i), decode, texts[i], cancellationToken, forTranslation, first: string.Empty);
 

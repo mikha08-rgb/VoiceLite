@@ -193,6 +193,24 @@ namespace VoiceLite.Tests.Services
             devices.Should().BeEmpty();
         }
 
+        [Fact]
+        public void HeardSpeech_IsFalseOnlyWhenTheDetectorRanAndFoundNobody()
+        {
+            using var vad = new VoiceLite.Services.Audio.SileroVadService(
+                Path.Combine(AppContext.BaseDirectory, "whisper", "silero_vad_v5.onnx"));
+            recorder.SetVadService(vad, new Settings { EnableVAD = true });
+            recorder.StartRecording();
+            devices[0].Speak(100); // a steady tone: loud, but no voice
+            recorder.StopRecording();
+            recorder.HeardSpeech.Should().BeFalse();
+
+            recorder.SetVadService(vad, new Settings { EnableVAD = false });
+            recorder.StartRecording();
+            devices[1].Speak(100);
+            recorder.StopRecording();
+            recorder.HeardSpeech.Should().BeTrue("without the detector nobody knows");
+        }
+
         private sealed class FakeTranscriber : IDictationTranscriber
         {
             public long AudioBytes;
@@ -201,7 +219,7 @@ namespace VoiceLite.Tests.Services
             public long BeginDictationSession() => 1;
             public void ExpireDictationSessions() { }
             public bool IsDictationSessionCurrent(long sessionId) => true;
-            public Task<string> TranscribeAsync(string audioFilePath)
+            public Task<string> TranscribeAsync(string audioFilePath, bool heardSpeech)
             {
                 using var reader = new WaveFileReader(audioFilePath);
                 AudioBytes = reader.Length;
