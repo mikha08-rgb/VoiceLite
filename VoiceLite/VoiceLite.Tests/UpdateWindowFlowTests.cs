@@ -144,6 +144,25 @@ namespace VoiceLite.Tests
         });
 
         [Fact]
+        public void InstallerChangedAfterDownload_NextClickDownloadsAgain() => RunOnSta(h =>
+        {
+            h.Click(h.InstallButton);
+            h.Download.SetResult(@"C:\fake\VoiceLite-Setup-9.9.9.exe");
+            Pump();
+            h.Install.SetException(new UpdateVerificationException("changed"));
+            Pump();
+
+            h.ErrorText.Text.Should().Be("changed");
+            h.AttemptFailed.Should().Be(1);
+            h.Calls.Should().Equal("download", "block", "install", "unblock");
+
+            h.Download = new TaskCompletionSource<string>();
+            h.Click(h.InstallButton);
+
+            h.Calls[^1].Should().Be("download", "installing the same bad file again can never work");
+        });
+
+        [Fact]
         public void ClosedViaX_ThenDownloadCompletes_DoesNotInstall() => RunOnSta(h =>
         {
             h.Click(h.InstallButton);

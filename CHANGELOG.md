@@ -4,6 +4,11 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Security
+- VoiceLite checks a downloaded update again right before it starts it, and blocks changes to the file until the installer is running.
+
 ## [2.5.6] - 2026-12-25
 
 ### Fixed

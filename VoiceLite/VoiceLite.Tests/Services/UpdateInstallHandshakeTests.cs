@@ -180,6 +180,41 @@ namespace VoiceLite.Tests.Services
         }
 
         [Fact]
+        public async Task InstallerSwappedAfterDownloadCheck_IsNeverStarted()
+        {
+            var verified = await UpdateInstaller.ComputeSha256Async(installer);
+            File.WriteAllBytes(installer, new byte[] { 2 });
+            var launched = false;
+
+            var error = await RunGuarded(UpdateInstaller.InstallAsync(
+                installer, _ => { launched = true; return () => 1; }, () => { }, Poll, logPath, verified));
+
+            error.Should().BeOfType<UpdateVerificationException>();
+            launched.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task VerifiedInstaller_CannotBeSwappedWhileItStarts()
+        {
+            var verified = await UpdateInstaller.ComputeSha256Async(installer);
+            Exception? overwrite = null, delete = null;
+
+            var error = await RunGuarded(UpdateInstaller.InstallAsync(
+                installer,
+                _ =>
+                {
+                    overwrite = Record.Exception(() => File.WriteAllBytes(installer, new byte[] { 2 }));
+                    delete = Record.Exception(() => File.Delete(installer));
+                    return () => 1;
+                },
+                () => { }, Poll, logPath, verified));
+
+            error.Should().BeOfType<UpdateInstallFailedException>("the right file is started as before");
+            overwrite.Should().BeAssignableTo<IOException>();
+            delete.Should().BeAssignableTo<IOException>();
+        }
+
+        [Fact]
         public async Task LeftoverReadyFiles_FromThisAttempt_AreNotLeftBehindOnFailure()
         {
             await RunGuarded(UpdateInstaller.InstallAsync(installer, _ => () => 1, () => { }, Poll, logPath));
