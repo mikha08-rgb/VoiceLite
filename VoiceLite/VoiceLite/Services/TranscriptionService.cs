@@ -492,7 +492,8 @@ namespace VoiceLite.Services
                 // the semaphore until the native call actually returns (never abandon the task —
                 // the recognizer must not be disposed under a live Decode). A result that arrives
                 // after the UI gave up is discarded via the dictation session id in MainWindow.
-                // Canary cannot handle long audio, so translation decodes it in short pieces;
+                // Neither model handles long audio well, and both sometimes return nothing for clear
+                // speech, so the audio is decoded in short pieces and an empty piece is tried again;
                 // cancellation and the timeout also take effect between those.
                 string rawResult = await Task.Run(() =>
                 {
@@ -504,9 +505,8 @@ namespace VoiceLite.Services
                         return sherpaStream.Result.Text ?? string.Empty;
                     }
 
-                    return translateToEnglish
-                        ? SpeechSplitter.DecodeInPieces(samples, Decode, linkedCts.Token)
-                        : Decode(samples);
+                    return SpeechSplitter.DecodeInPieces(
+                        samples, Decode, linkedCts.Token, forTranslation: translateToEnglish);
                 }, linkedCts.Token).ConfigureAwait(false);
 
                 rawResult = rawResult.Trim();
