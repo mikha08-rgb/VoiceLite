@@ -22,5 +22,6 @@ test('the license email sends buyers to the installer, in both the HTML and the 
   for (const body of [sent[0].html, sent[0].text]) {
     assert.ok(body.includes('VL-TEST'));
     assert.ok(!body.includes('releases/latest'));
+    assert.ok(!/receipt/i.test(body)); // a key sent again later is not a purchase
   }
 });

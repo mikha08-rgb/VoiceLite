@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { LicenseStatus, LicenseType } from '@prisma/client';
-import { sendLicenseEmail } from '@/lib/emails/license-email';
+import { sendLicenseEmail, type Receipt } from '@/lib/emails/license-email';
 import {
   upsertLicenseFromStripe,
   updateLicenseStatusBySubscriptionId,
@@ -52,6 +52,70 @@ async function canSendLicenseEmail(licenseId: string): Promise<boolean> {
     return false;
   }
   return true;
+}
+
+// The email is already out. A 500 here would make Stripe redeliver the event and the
+// buyer would get the same key and receipt again.
+async function recordEmailSent(licenseId: string, email: string, messageId?: string) {
+  try {
+    await recordLicenseEvent(licenseId, 'email_sent', { messageId, email });
+  } catch (error) {
+    logger.error('License email was sent but could not be recorded', error, { licenseId });
+  }
+}
+
+const RECEIPT_LOOKUP_MS = 3000;
+
+/**
+ * Receipt for the key email. It goes in that one email, so it does not depend on the
+ * receipt switch in the Stripe dashboard and adds no second message. Never throws and
+ * waits at most RECEIPT_LOOKUP_MS: the key matters more than the link.
+ */
+async function getReceipt(
+  stripe: Stripe,
+  session: Stripe.Checkout.Session,
+  paymentIntentId: string | undefined,
+  paidAt: number,
+): Promise<Receipt | undefined> {
+  try {
+    const receipt: Receipt = {
+      order: session.id,
+      date: new Date(paidAt * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }),
+    };
+    // Left out when the buyer paid in a local currency: amount_total is then not what the
+    // card was charged. The Stripe receipt shows the right amount.
+    if (session.amount_total !== null && session.currency && !session.presentment_details) {
+      const format = new Intl.NumberFormat('en-US', { style: 'currency', currency: session.currency });
+      receipt.total = format.format(session.amount_total / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+    }
+    if (paymentIntentId) receipt.url = await getReceiptUrl(stripe, paymentIntentId);
+    return receipt;
+  } catch (error) {
+    logger.error('Could not build the receipt, sending the key without it', error, { sessionId: session.id });
+    return undefined;
+  }
+}
+
+async function getReceiptUrl(stripe: Stripe, paymentIntentId: string): Promise<string | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const payment = await Promise.race([
+      stripe.paymentIntents.retrieve(
+        paymentIntentId,
+        { expand: ['latest_charge'] },
+        { timeout: RECEIPT_LOOKUP_MS, maxNetworkRetries: 0 },
+      ),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Stripe took too long')), RECEIPT_LOOKUP_MS);
+      }),
+    ]);
+    return (payment.latest_charge as Stripe.Charge | null)?.receipt_url ?? undefined;
+  } catch (error) {
+    logger.warn('No Stripe receipt link for the key email', { paymentIntentId, reason: describeError(error) });
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Configure route to receive raw body for Stripe signature verification
@@ -246,7 +310,7 @@ export async function POST(request: NextRequest) {
 async function processEvent(stripe: Stripe, event: Stripe.Event): Promise<WebhookOutcome> {
   switch (event.type) {
     case 'checkout.session.completed':
-      return handleCheckoutCompleted(stripe, event.data.object as Stripe.Checkout.Session, event.id);
+      return handleCheckoutCompleted(stripe, event.data.object as Stripe.Checkout.Session, event.id, event.created);
     case 'customer.subscription.updated':
       return handleSubscriptionUpdated(event.data.object as Stripe.Subscription);
     case 'customer.subscription.deleted':
@@ -263,6 +327,7 @@ async function handleCheckoutCompleted(
   stripe: Stripe,
   session: Stripe.Checkout.Session,
   eventId: string,
+  paidAt: number,
 ): Promise<WebhookOutcome> {
   logger.info('Webhook: checkout.session.completed', { sessionId: session.id });
 
@@ -313,10 +378,7 @@ async function handleCheckoutCompleted(
 
       if (emailResult.success) {
         logger.info('License email sent', { email, messageId: emailResult.messageId });
-        await recordLicenseEvent(license.id, 'email_sent', {
-          messageId: emailResult.messageId,
-          email: email,
-        });
+        await recordEmailSent(license.id, email, emailResult.messageId);
       } else {
         logger.error('Failed to send license email', emailResult.error, { email });
         await recordLicenseEvent(license.id, 'email_failed', {
@@ -389,14 +451,12 @@ async function handleCheckoutCompleted(
         licenseKey: license.licenseKey,
         licenseId: license.id,
         requestId: eventId,
+        receipt: await getReceipt(stripe, session, paymentIntentId, paidAt),
       });
 
       if (emailResult.success) {
         logger.info('License email sent', { email: recipient, messageId: emailResult.messageId });
-        await recordLicenseEvent(license.id, 'email_sent', {
-          messageId: emailResult.messageId,
-          email: recipient,
-        });
+        await recordEmailSent(license.id, recipient, emailResult.messageId);
       } else {
         logger.error('Failed to send license email', emailResult.error, { email: recipient });
         await recordLicenseEvent(license.id, 'email_failed', {

@@ -30,6 +30,15 @@ export interface LicenseEmailData {
   licenseKey: string;
   licenseId?: string;
   requestId?: string;
+  /** Only for a new purchase, not when a key is sent again. */
+  receipt?: Receipt;
+}
+
+export interface Receipt {
+  order: string;
+  date: string;
+  total?: string;
+  url?: string;
 }
 
 export interface LicenseEmailResult {
@@ -65,6 +74,7 @@ export async function sendLicenseEmail({
   licenseKey,
   licenseId,
   requestId,
+  receipt,
 }: LicenseEmailData): Promise<LicenseEmailResult> {
   const correlation = licenseId
     ? { licenseId, requestId }
@@ -85,6 +95,20 @@ export async function sendLicenseEmail({
   }
 
   const downloadUrl = `https://voicelite.app/api/download?version=${CURRENT_VERSION}`;
+
+  const receiptLines = receipt
+    ? ['VoiceLite Pro, one-time purchase', ...(receipt.total ? [`Total paid: ${receipt.total}`] : []), `Date: ${receipt.date}`, `Order: ${receipt.order}`]
+    : [];
+  const receiptHtml = receipt ? `
+    <div style="background: white; border: 1px solid #e5e7eb; padding: 20px; margin: 25px 0; border-radius: 8px;">
+      <h3 style="margin-top: 0; color: #1f2937; font-size: 18px;">Your receipt</h3>
+      ${receiptLines.map(line => `<p style="color: #4b5563; font-size: 14px; margin: 4px 0; word-break: break-all;">${line}</p>`).join('\n      ')}
+      ${receipt.url ? `<p style="font-size: 14px; margin: 10px 0 0 0;"><a href="${receipt.url}" style="color: #2563eb;">View or print the full receipt</a></p>` : ''}
+    </div>
+` : '';
+  const receiptText = receipt
+    ? `\nYour receipt\n${receiptLines.join('\n')}\n${receipt.url ? `View or print the full receipt: ${receipt.url}\n` : ''}`
+    : '';
 
   const html = `
 <!DOCTYPE html>
@@ -139,7 +163,7 @@ export async function sendLicenseEmail({
         Download VoiceLite for Windows
       </a>
     </div>
-
+${receiptHtml}
     <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 30px 0;">
 
     <p style="color: #6b7280; font-size: 14px; margin: 10px 0;">
@@ -186,7 +210,7 @@ What's Included:
 
 Download VoiceLite for Windows:
 ${downloadUrl}
-
+${receiptText}
 Need help? Just reply to this email.
 
 – The VoiceLite Team
