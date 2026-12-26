@@ -366,7 +366,7 @@ test('the key email of a new purchase carries one receipt, also when the event i
 
   assert.equal(sent.length, 1);
   for (const body of [sent[0].html, sent[0].text]) {
-    for (const part of ['VL-TESTXX-TESTXX-TESTXX', '$20.00', 'December 25, 2026', 'cs_evt_receipt', RECEIPT_URL]) {
+    for (const part of ['VL-TESTXX-TESTXX-TESTXX', '$20.00', 'December 25, 2026 (UTC)', 'cs_evt_receipt', RECEIPT_URL]) {
       assert.ok(body.includes(part), part);
     }
   }

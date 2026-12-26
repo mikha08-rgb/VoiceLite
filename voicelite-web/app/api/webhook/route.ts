@@ -80,7 +80,7 @@ async function getReceipt(
   try {
     const receipt: Receipt = {
       order: session.id,
-      date: new Date(paidAt * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }),
+      date: new Date(paidAt * 1000).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' }) + ' (UTC)',
     };
     // Left out when the buyer paid in a local currency: amount_total is then not what the
     // card was charged. The Stripe receipt shows the right amount.
