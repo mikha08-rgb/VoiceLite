@@ -124,14 +124,15 @@ export default function FeedbackFormClient() {
         <form onSubmit={handleSubmit} className="space-y-8">
           {/* Feedback Type */}
           <div className="space-y-4">
-            <label className="block text-sm font-bold text-stone-900 dark:text-stone-50">
+            <p id="feedback-type" className="block text-sm font-bold text-stone-900 dark:text-stone-50">
               What type of feedback are you sharing? *
-            </label>
-            <div className="grid gap-4 sm:grid-cols-2">
+            </p>
+            <div role="group" aria-labelledby="feedback-type" className="grid gap-4 sm:grid-cols-2">
               {feedbackTypes.map((feedbackType) => (
                 <button
                   key={feedbackType.value}
                   type="button"
+                  aria-pressed={type === feedbackType.value}
                   onClick={() => setType(feedbackType.value)}
                   className={`rounded-2xl border p-4 text-left transition-all ${
                     type === feedbackType.value
@@ -209,7 +210,7 @@ export default function FeedbackFormClient() {
 
           {/* Error message */}
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100">
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/50 dark:text-red-100">
               {error}
             </div>
           )}
