@@ -66,7 +66,7 @@ namespace VoiceLite.Services
                     .OrderByDescending(t => t.Length)
                     .Select(Regex.Escape)) +
             @")(?![A-Za-z0-9_])",
-            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
         /// <summary>
         /// Processes transcription text to add punctuation and capitalization.
@@ -139,15 +139,17 @@ namespace VoiceLite.Services
                     Lookup[entry.Spoken.Trim()] = entry.Written ?? string.Empty;
                 }
 
-                // Mirror DevTermRegex: word-boundary + length-desc sort for greedy match.
+                // Whole words only, longest first. \w and not A-Z: "a" must not match inside "año".
+                // Not Compiled: with thousands of entries the compiled match overflows the stack,
+                // which ends the app. CultureInvariant: on a Turkish PC "i" would not match "I".
                 Regex = new Regex(
-                    @"(?<![A-Za-z0-9_])(" +
+                    @"(?<!\w)(" +
                     string.Join("|",
                         Lookup.Keys
                             .OrderByDescending(t => t.Length)
                             .Select(Regex.Escape)) +
-                    @")(?![A-Za-z0-9_])",
-                    RegexOptions.IgnoreCase | RegexOptions.Compiled);
+                    @")(?!\w)",
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
             }
         }
 
@@ -246,7 +248,8 @@ namespace VoiceLite.Services
 
         /// <summary>
         /// Capitalizes the first letter of a word, preserving punctuation and the
-        /// rest of the word's casing (e.g. "mRI" → "MRI" stays intact, never lowercased).
+        /// rest of the word's casing. Words the model deliberately starts with a small letter or
+        /// a digit ("iPhone", "mRNA", "3rd", "10am") are left alone.
         /// </summary>
         private static string CapitalizeFirst(string word)
         {
@@ -256,8 +259,14 @@ namespace VoiceLite.Services
             // Find first letter and capitalize it; preserve the tail as-is
             for (int i = 0; i < word.Length; i++)
             {
+                if (char.IsDigit(word[i]))
+                    return word;
+
                 if (char.IsLetter(word[i]))
                 {
+                    if (word.Skip(i + 1).TakeWhile(char.IsLetter).Any(char.IsUpper))
+                        return word;
+
                     return word.Substring(0, i) + char.ToUpperInvariant(word[i]) + word.Substring(i + 1);
                 }
             }
