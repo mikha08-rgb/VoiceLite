@@ -4,6 +4,12 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+- **Quiet recordings no longer come back empty.** With a soft voice and a little background hiss, VoiceLite could return nothing for a whole recording. It now tries again when it heard someone speak but got no words.
+- Long recordings are now worked through in short pieces, as translation already was, so your text appears sooner and sentences are less likely to go missing.
+
 ## [2.5.6] - 2026-12-25
 
 ### Fixed

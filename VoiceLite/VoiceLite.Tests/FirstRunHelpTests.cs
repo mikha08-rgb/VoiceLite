@@ -88,7 +88,8 @@ namespace VoiceLite.Tests
         private static void Call(MainWindow window, string method, params object[] args)
         {
             var task = (Task)typeof(MainWindow).GetMethod(method, Private)!.Invoke(window, args)!;
-            Pump(50);
+            // Until it is done, not for a fixed time: on a busy PC 50 ms was too short.
+            for (int waited = 0; !task.IsCompleted && waited < 10_000; waited += 50) Pump(50);
             task.IsCompletedSuccessfully.Should().BeTrue();
         }
 
