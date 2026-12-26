@@ -422,7 +422,7 @@ namespace VoiceLite
         {
             try
             {
-                await Dispatcher.InvokeAsync(() => statusViewModel?.UpdateStatus("Initializing services...", Brushes.Orange));
+                await Dispatcher.InvokeAsync(() => statusViewModel?.UpdateStatus("Starting...", new SolidColorBrush(StatusColors.Processing)));
 
                 // Initialize core services
                 textInjector = new TextInjector(settings);
@@ -513,7 +513,7 @@ namespace VoiceLite
             catch (Exception ex)
             {
                 await Dispatcher.InvokeAsync(() =>
-                    MessageBox.Show($"Failed to initialize: {ex.Message}",
+                    MessageBox.Show($"VoiceLite could not start: {ex.Message}\n\nPlease start it again. If this keeps happening, reinstall VoiceLite.",
                         "Initialization Error", MessageBoxButton.OK, MessageBoxImage.Error));
             }
         }
@@ -541,7 +541,6 @@ namespace VoiceLite
                     ErrorLogger.LogError("Initial hotkey registration failed", ex);
                     MessageBox.Show(
                         $"Failed to register hotkey: {ex.Message}\n\n" +
-                        $"The hotkey may be in use by another application.\n\n" +
                         $"Open Settings > Hotkey & mode to pick a different hotkey.",
                         "Hotkey Registration Failed",
                         MessageBoxButton.OK,
@@ -578,7 +577,7 @@ namespace VoiceLite
             catch (Exception ex)
             {
                 ErrorLogger.LogError("MainWindow_Loaded initialization failed", ex);
-                statusViewModel?.UpdateStatus("Initialization failed - Click for help", Brushes.Red);
+                statusViewModel?.UpdateStatus("VoiceLite could not start - please restart it", Brushes.Red);
 
                 var errorMessage = $"Failed to initialize VoiceLite:\n\n{ex.Message}\n\n";
 
@@ -615,6 +614,10 @@ namespace VoiceLite
         {
             return HotkeyDisplayHelper.Format(settings.RecordHotkey, settings.HotkeyModifiers);
         }
+
+        internal static string DescribeTooShort(RecordMode mode) => mode == RecordMode.PushToTalk
+            ? "Too short - hold the hotkey while speaking"
+            : "Too short - press, talk, then press again";
 
         /// <summary>What a new user reads in the empty history area.</summary>
         internal static string DescribeHowToDictate(string hotkeyDisplay, RecordMode mode, bool autoPaste = true)
@@ -949,12 +952,12 @@ namespace VoiceLite
 
                     case DictationEventKind.RecordingTooShort:
                         StopElapsedTimer();
-                        UpdateStatus("Too short - hold the hotkey while speaking", Brushes.Gray);
+                        UpdateStatus(DescribeTooShort(settings.Mode), Brushes.Gray);
                         UpdateUIForCurrentMode();
                         break;
 
                     case DictationEventKind.Busy:
-                        UpdateStatus("Busy - transcription in progress, please wait", new SolidColorBrush(Color.FromRgb(255, 165, 0)));
+                        UpdateStatus("Busy - transcription in progress, please wait", new SolidColorBrush(StatusColors.Processing));
                         break;
 
                     case DictationEventKind.TranscriptionCompleted:
@@ -1078,7 +1081,7 @@ namespace VoiceLite
                 {
                     TextInjector.CopyToClipboardForManualPaste(text);
                     resetDelayMs = TextInjector.CLIPBOARD_MANUAL_PASTE_HOLD_MS;
-                    if (StillCurrent()) UpdateStatus("Text not typed - press Ctrl+V within 30 seconds", Brushes.Orange);
+                    if (StillCurrent()) UpdateStatus("Text not typed - press Ctrl+V within 30 seconds", new SolidColorBrush(StatusColors.Processing));
                     systemTrayManager?.ShowBalloonTip("Text not typed", DescribeNotTyped(inHistory));
                 }
             }
@@ -1989,7 +1992,7 @@ namespace VoiceLite
             {
                 Text = (string)relativeConverter.Convert(item.Timestamp, null!, null!, null!),
                 FontSize = 11,
-                Foreground = new SolidColorBrush(Color.FromRgb(149, 165, 166)),
+                Foreground = new SolidColorBrush(Color.FromRgb(107, 107, 107)),
                 VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, 2, 8, 0),
                 ToolTip = item.Timestamp.ToString("MMM d, yyyy h:mm tt")
