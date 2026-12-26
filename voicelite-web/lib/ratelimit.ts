@@ -1,5 +1,6 @@
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { describeError } from '@/lib/logger';
 
 /**
  * Rate limiting configuration for VoiceLite API endpoints.
@@ -63,7 +64,15 @@ export const checkoutRateLimit = redis
  * License validation multi-layer rate limiting (prevents brute force attacks)
  * Layer 1: IP-based (30/hour per IP) - allows retries for typos, NAT/VPN users
  * Layer 2: License key-based (30/hour per key)
- * Layer 3: Global (1000/hour across all requests)
+ *
+ * There is deliberately no limit shared by all callers: a few addresses sending made-up
+ * keys could use it up and block every customer's activation.
+ *
+ * Guessing stays hopeless without one. A VL- key is 18 characters of nanoid's 64-symbol
+ * alphabet, upper-cased, so even the likeliest key has a chance of 1 in 32^18 = 2^90.
+ * A million addresses at 30 guesses an hour make about 2^38 guesses a year; against
+ * a thousand licenses that finds one with a chance of about 2^-42 per year.
+ * (Older UUID keys: 122 random bits, assuming they were random version 4 UUIDs.)
  */
 export const licenseValidationIpRateLimit = redis
   ? new Ratelimit({
@@ -80,15 +89,6 @@ export const licenseValidationKeyRateLimit = redis
       limiter: Ratelimit.slidingWindow(30, '1 h'),
       analytics: true,
       prefix: 'ratelimit:license-validation:key',
-    })
-  : null;
-
-export const licenseValidationGlobalRateLimit = redis
-  ? new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(1000, '1 h'),
-      analytics: true,
-      prefix: 'ratelimit:license-validation:global',
     })
   : null;
 
@@ -144,7 +144,9 @@ export async function checkRateLimit(
     };
   } catch (error) {
     // CRITICAL-3 FIX: If Redis fails, use fallback limiter instead of allowing through
-    console.error('Rate limiting failed (Redis unreachable), using fallback:', error);
+    // Upstash's errors end in ", command was: [...]", which holds the identifier: a license key
+    // or an IP address.
+    console.error('Rate limiting failed (Redis unreachable), using fallback:', describeError(error).split(', command was:')[0]);
 
     if (fallbackLimiter) {
       const allowed = await fallbackLimiter.check(identifier);
@@ -268,7 +270,6 @@ export const fallbackCheckoutLimit = new InMemoryRateLimiter(5, 60 * 60 * 1000);
 // Real protection comes from database-level activation limits (3 devices max)
 export const fallbackLicenseValidationIpLimit = new InMemoryRateLimiter(100, 60 * 60 * 1000); // 100/hour per IP (lenient)
 export const fallbackLicenseValidationKeyLimit = new InMemoryRateLimiter(100, 60 * 60 * 1000); // 100/hour per key (lenient)
-export const fallbackLicenseValidationGlobalLimit = new InMemoryRateLimiter(5000, 60 * 60 * 1000); // 5000/hour global (lenient)
 
 // Cleanup fallback limiters every 10 minutes
 // HIGH-2 FIX: Updated to use async cleanup methods
@@ -279,7 +280,6 @@ if (!isConfigured) {
       fallbackCheckoutLimit.cleanup(),
       fallbackLicenseValidationIpLimit.cleanup(),
       fallbackLicenseValidationKeyLimit.cleanup(),
-      fallbackLicenseValidationGlobalLimit.cleanup(),
     ]);
   }, 10 * 60 * 1000);
 }

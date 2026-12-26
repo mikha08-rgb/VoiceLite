@@ -4,6 +4,28 @@ All notable changes to VoiceLite are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [2.5.6] - 2026-12-25
+
+### Fixed
+- **The first window is no longer blank.** It now says what to press, with your own hotkey and recording mode.
+- **No microphone at startup:** VoiceLite now keeps saying "No microphone found" until you plug one in, instead of "Ready". You do not need to restart it.
+- **License messages say what to do** when a key does not work, is already on 3 PCs, or cannot be checked right now.
+- Turning on Pro no longer asks for a restart, because none is needed. The Activate button no longer stays on "Checking…".
+- **If your microphone disconnects while you are talking, you keep what you said.** VoiceLite types what it captured and tells you the microphone stopped.
+- **Polish, Czech, Croatian, Slovenian, Swedish, Danish and Italian text no longer gets a capital "I" in the middle of a sentence.**
+- **VoiceLite no longer adds its own commas before "and", "but" and "or".** Custom Dictionary entries and Text Shortcuts such as "terms and conditions" now work in long sentences too.
+- Everyday words such as apple, windows and react are no longer capitalized as brand names.
+- The hotkey no longer repeats while you hold it, and keeps working when Windows corrects its clock.
+- **A damaged or briefly locked settings file no longer turns off Pro or wipes your data for good.** A locked file is left untouched. If the file is damaged, VoiceLite starts with default settings and keeps a copy of the old file as settings.json.bad for 30 days.
+- **A half-unpacked speech model is no longer kept for good.** If VoiceLite was closed or the PC lost power while unpacking, it now notices and offers the download again. This also covers the translation model.
+- A power cut while saving no longer leaves a half-written settings or license file, and an open "Failed to save settings" message no longer blocks later saves.
+- A text shortcut may now contain its own trigger, such as "John" to "John Smith".
+- You can reach the update link in the main window with the keyboard, and screen readers now name the license key box.
+
+### Changed
+- The first download window uses plainer words.
+- Settings has two new links: "Lost your key? Get it sent again" under Account, and "Get help" under About & updates.
+
 ## [2.5.5] - 2026-12-25
 
 ### Fixed

@@ -111,6 +111,12 @@ namespace VoiceLite.Controls
                 models.Add(CreateTranslationModelInfo());
             }
 
+            // First launch: one model and nothing to choose, so no radio button.
+            if (currentSettings == null)
+            {
+                foreach (var model in models) model.IsSelectable = false;
+            }
+
             if (includeTranslationModel)
             {
                 EngineHeaderText.Text = "Local Speech Models";
@@ -153,10 +159,9 @@ namespace VoiceLite.Controls
             models.Add(new ModelInfo
             {
                 Manifest = manifest,
-                DisplayName = "Parakeet v3 (int8)",
-                Description =
-                    "NVIDIA's speech model for English and other European languages. About 488 MB to download.",
-                FileSizeMB = (int)(manifest.ArchiveSizeBytes / 1_000_000),
+                DisplayName = "Speech model",
+                Description = "Understands English and 24 other European languages.",
+                FileSizeMB = (int)Math.Round(manifest.ArchiveSizeBytes / 10_000_000.0) * 10, // 490, as in the text above it
                 IsSelectable = true
             });
         }
@@ -225,6 +230,11 @@ namespace VoiceLite.Controls
                     model.IsSelected = settings.TranscriptionModel == model.FileName;
             }
         }
+
+        internal static string DescribeInstalled(ModelInfo model) =>
+            model.FileName == ModelResolverService.ParakeetModelId
+                ? "The speech model is installed. Click OK to open VoiceLite."
+                : $"{model.DisplayName} installed successfully.";
 
         private static bool AllModelFilesPresent(ModelInfo model) =>
             ModelInstaller.HasRequiredModelFiles(model.Manifest);
@@ -301,7 +311,7 @@ namespace VoiceLite.Controls
                 model.IsDownloading = false;
 
                 MessageBox.Show(
-                    $"{model.DisplayName} installed successfully.",
+                    DescribeInstalled(model),
                     "Download Complete",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -320,7 +330,7 @@ namespace VoiceLite.Controls
                 model.IsDownloading = false;
                 ErrorLogger.LogError($"{model.DisplayName} download/install failed", ex);
                 MessageBox.Show(
-                    $"Failed to install {model.DisplayName}:\n{ex.Message}\n\nClick Download to retry.",
+                    $"{model.DisplayName} could not be installed:\n{ex.Message}\n\nClick Download to try again.",
                     "Download Error",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
@@ -403,7 +413,7 @@ namespace VoiceLite.Controls
         public string StatusBadge => IsInstalled ? "✓ Installed" : string.Empty;
         public Brush StatusColor => new SolidColorBrush(Colors.Green);
         public string ActionButtonText =>
-            IsInstalled ? "Installed" : $"Download ({FileSizeMB}MB)";
+            IsInstalled ? "Installed" : $"Download ({FileSizeMB} MB)";
         public Visibility ActionButtonVisibility =>
             IsInstalled ? Visibility.Collapsed : Visibility.Visible;
         public bool ActionButtonEnabled => !IsDownloading;

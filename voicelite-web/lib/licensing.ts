@@ -7,6 +7,15 @@ export function generateLicenseKey() {
   return `VL-${segment()}-${segment()}-${segment()}`;
 }
 
+/** Licenses of this address that still activate the app (same rule as validate/route.ts). */
+export function usableLicensesOf(email: string) {
+  return {
+    email: email.toLowerCase(),
+    status: LicenseStatus.ACTIVE,
+    OR: [{ expiresAt: null }, { expiresAt: { gte: new Date() } }],
+  };
+}
+
 export function mapStripeSubscriptionStatus(status: string): LicenseStatus {
   switch (status) {
     case 'active':

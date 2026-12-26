@@ -15,6 +15,10 @@ namespace VoiceLite.Services
         double LastPeakPercent { get; }
         event EventHandler<string>? AudioFileReady;
         event EventHandler<Exception>? RecordingError;
+        /// <summary>The microphone stopped by itself during the current recording. False again once it is stopped.</summary>
+        bool DeviceStopped { get; }
+        /// <summary>DeviceStopped became true. Any thread, may arrive late; never raised under a recorder lock.</summary>
+        event EventHandler? DeviceLost;
         void StartRecording();
         void StopRecording();
     }
@@ -49,6 +53,7 @@ namespace VoiceLite.Services
         NoSpeech,               // MicName / MicSilent describe the device
         TranscriptionFailed,    // Message is user-facing
         AutoStopped,            // recording hit the hot-mic limit (RecordingStopped already sent); Message set when the audio was lost
+        MicrophoneLost,         // the microphone stopped mid-recording (RecordingStopped already sent). Message is user-facing
         StuckRecovered,         // transcription watchdog fired; state was force-reset. Message is user-facing
         Fault                   // unexpected exception in a hotkey path; Message for the user
     }
@@ -84,6 +89,9 @@ namespace VoiceLite.Services
         public static readonly TimeSpan DefaultMaxModelLoad = TimeSpan.FromMinutes(5);
         internal const string StuckMessage = "Took too long, nothing was typed - please try again";
 
+        internal const string MicrophoneLostMessage = "The microphone stopped working. Transcribing what was captured.";
+        internal const string MicrophoneLostNothingSavedMessage = "Microphone stopped working - nothing was saved";
+
         private readonly IDictationRecorder recorder;
         private readonly IDictationTranscriber transcriber;
         private readonly Func<Settings> settings;
@@ -101,13 +109,17 @@ namespace VoiceLite.Services
         private volatile bool discardNextAudio;
         private volatile bool stopOutcomeSeen; // the recorder answered StopRecording with audio or an error
         private volatile bool stopAudioReady;  // ...and the answer was audio (AudioFileReady), not an error
+        private volatile bool stoppingLostDevice; // this stop ends a recording whose microphone died
         private long activeSessionId;
         private long transcribingSinceTick;
         private IntPtr stopTargetWindow;    // set by StopLocked, read synchronously by TranscribeFileAsync
-        private DateTime lastHotkeyPressUtc = DateTime.MinValue;
+        private long? lastHotkeyPressTick;
         private Timer? autoStopTimer;
         private Timer? stuckTimer;
         private bool disposed;
+
+        /// <summary>Milliseconds, never set back: a clock correction must not swallow a hotkey press.</summary>
+        internal Func<long> Clock = () => Environment.TickCount64;
 
         public event EventHandler<DictationEvent>? Notice;
 
@@ -155,6 +167,7 @@ namespace VoiceLite.Services
 
             recorder.AudioFileReady += OnAudioFileReady;
             recorder.RecordingError += OnRecordingError;
+            recorder.DeviceLost += OnDeviceLost;
         }
 
         private RecordMode Mode => settings().Mode;
@@ -165,13 +178,13 @@ namespace VoiceLite.Services
         {
             try
             {
-                var now = DateTime.UtcNow;
-                if ((now - lastHotkeyPressUtc).TotalMilliseconds < TimingConstants.HotkeyDebounceMs)
+                long now = Clock();
+                if (now - lastHotkeyPressTick < TimingConstants.HotkeyDebounceMs) // false before the first press
                 {
                     ErrorLogger.LogWarning("Hotkey pressed: ignored (debounced - pressed again too quickly)");
                     return;
                 }
-                lastHotkeyPressUtc = now;
+                lastHotkeyPressTick = now;
 
                 lock (gate)
                 {
@@ -240,6 +253,8 @@ namespace VoiceLite.Services
 
         // ---------------------------------------------------------------- transitions (lock held)
 
+        internal const string StartFailedMessage = "Failed to start recording";
+
         private void StartLocked()
         {
             if (recorder.IsRecording)
@@ -287,14 +302,14 @@ namespace VoiceLite.Services
                 {
                     ErrorLogger.LogWarning("StartRecording: recorder did not start, rolling back");
                     isRecording = false;
-                    Raise(DictationEventKind.RecordingFailed, message: "Failed to start recording");
+                    Raise(DictationEventKind.RecordingFailed, message: StartFailedMessage);
                 }
             }
             catch (Exception ex)
             {
                 ErrorLogger.LogError("StartRecording", ex);
                 isRecording = false;
-                Raise(DictationEventKind.RecordingFailed, message: "Failed to start recording");
+                Raise(DictationEventKind.RecordingFailed, message: StartFailedMessage);
             }
         }
 
@@ -319,6 +334,7 @@ namespace VoiceLite.Services
             Raise(cancel ? DictationEventKind.RecordingCancelled : DictationEventKind.RecordingStopped);
 
             bool recorderWasRecording = recorder.IsRecording;
+            stoppingLostDevice = recorder.DeviceStopped; // read by OnRecordingError, inside StopRecording()
             stopOutcomeSeen = false;
             stopAudioReady = false;
             try
@@ -364,8 +380,29 @@ namespace VoiceLite.Services
             }
 
             bool tooShort = ex is InvalidOperationException && ex.Message.StartsWith("Recording too short", StringComparison.Ordinal);
-            if (tooShort) Raise(DictationEventKind.RecordingTooShort);
+            if (tooShort && stoppingLostDevice) Raise(DictationEventKind.RecordingFailed, message: MicrophoneLostNothingSavedMessage);
+            else if (tooShort) Raise(DictationEventKind.RecordingTooShort);
             else Raise(DictationEventKind.RecordingFailed, message: "Recording failed - audio was not saved");
+        }
+
+        /// <summary>
+        /// The microphone died: end the recording now and transcribe what it captured, instead of
+        /// letting the user talk into a dead recording until they press the hotkey.
+        /// </summary>
+        private void OnDeviceLost(object? sender, EventArgs e) => invoke(StopAfterDeviceLoss);
+
+        private void StopAfterDeviceLoss()
+        {
+            if (disposed) return;
+            bool audioKept;
+            lock (gate)
+            {
+                // Asked again under the lock: by now the user may have stopped that recording and
+                // started a new one, which must not be cut off.
+                if (!isRecording || !recorder.DeviceStopped) return;
+                audioKept = StopLocked(cancel: false);
+            }
+            Raise(DictationEventKind.MicrophoneLost, message: audioKept ? MicrophoneLostMessage : MicrophoneLostNothingSavedMessage);
         }
 
         private async void OnAudioFileReady(object? sender, string audioFilePath)
@@ -614,6 +651,7 @@ namespace VoiceLite.Services
             disposed = true;
             recorder.AudioFileReady -= OnAudioFileReady;
             recorder.RecordingError -= OnRecordingError;
+            recorder.DeviceLost -= OnDeviceLost;
             StopAutoStopTimer();
             StopStuckTimer();
         }

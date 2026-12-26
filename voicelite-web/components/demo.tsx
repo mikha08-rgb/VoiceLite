@@ -10,7 +10,7 @@ const APPS = [
 ];
 const WORD_MS = 165;
 
-/** A drawing of the app at work, on a loop: press, talk, press again, the text lands. */
+/** A drawing of the app at work: press, talk, press again, the text lands. Plays each example once, then stops on the last. */
 export function Demo() {
   const root = useRef<HTMLDivElement>(null);
 
@@ -48,7 +48,7 @@ export function Demo() {
     }
 
     const cycle = () => {
-      const at = n % APPS.length, { text } = APPS[at];
+      const at = n, { text } = APPS[at];
       const out = panes[at].querySelector<HTMLElement>('.out')!;
       panes.forEach((p, k) => p.classList.toggle('on', k === at));
       title.textContent = APPS[at].title;
@@ -74,7 +74,7 @@ export function Demo() {
             pill.classList.remove('on');
             out.textContent = text; out.classList.add('fresh');
             requestAnimationFrame(() => requestAnimationFrame(() => out.classList.remove('fresh')));
-            n++; after(4200, cycle);
+            if (++n < APPS.length) after(4200, cycle);
           });
         });
       });

@@ -6,10 +6,10 @@ A simple, production-ready landing page with Stripe payments for VoiceLite.
 
 ### 1. Setup Environment Variables
 
-Copy `.env.local.example` to `.env.local` and fill in your values:
+Copy `.env.example` to `.env.local` and fill in your values:
 
 ```bash
-cp .env.local.example .env.local
+cp .env.example .env.local
 ```
 
 ### 2. Install Dependencies
@@ -37,17 +37,23 @@ vercel --prod
 ### 2. Add Environment Variables in Vercel Dashboard
 
 Go to your Vercel project settings and add:
+- `DATABASE_URL`, `DIRECT_DATABASE_URL`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
-- `STRIPE_PRICE_ID`
-- `RESEND_API_KEY`
-- `NEXT_PUBLIC_URL`
+- `STRIPE_PRO_PRICE_ID`
+- `RESEND_API_KEY`, `RESEND_FROM_EMAIL`
+- `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (without them, license validation has no rate limit)
+- `ADMIN_SECRET_TOKEN` (needed for the `/api/admin/*` endpoints)
+- `NEXT_PUBLIC_APP_URL`
+- Optional: `ADMIN_EMAILS`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`
 
 ### 3. Setup Stripe Webhook
 
 1. Go to Stripe Dashboard → Webhooks
 2. Add endpoint: `https://yourdomain.com/api/webhook`
-3. Select event: `checkout.session.completed`
+3. Select these events (the endpoint must receive both):
+   - `checkout.session.completed`: creates the license and emails the key
+   - `charge.refunded`: cancels the license after a full refund
 4. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`
 
 ### 4. Connect Custom Domain

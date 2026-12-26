@@ -46,7 +46,7 @@ namespace VoiceLite.Services
     {
         NoChange,
         RestoredBackup,
-        PromotedTemporaryDirectory,
+        PromotedTemporaryDirectory, // no longer returned; ModelDownloadControl still names it
         NoWorkingModelFound
     }
 
@@ -199,10 +199,7 @@ namespace VoiceLite.Services
             try
             {
                 return manifest.RequiredFiles.All(fileName =>
-                {
-                    var info = new FileInfo(Path.Combine(modelDirectory, fileName));
-                    return info.Exists && info.Length > 0;
-                });
+                    ModelFileCheck.IsUsable(Path.Combine(modelDirectory, fileName)));
             }
             catch
             {
@@ -213,8 +210,9 @@ namespace VoiceLite.Services
         /// <summary>
         /// Recovers the stable states left by a process death during an install:
         /// live+backup means the new model won and the backup can go; no live+backup
-        /// means the first rename completed and the known-working backup is restored;
-        /// no live+complete temp promotes the verified extraction from a first install.
+        /// means the first rename completed and the known-working backup is restored.
+        /// Leftover temp directories are only ever deleted: nothing proves that the process
+        /// died after the last file was completely unpacked, and the encoder comes last.
         /// </summary>
         internal static ModelRecoveryResult RecoverInterruptedInstall(ModelManifest manifest)
         {
@@ -235,7 +233,7 @@ namespace VoiceLite.Services
             {
                 if (Directory.Exists(backupDirectory))
                     TryDeleteDirectory(backupDirectory, "Completed model backup cleanup");
-                DeleteTemporaryDirectories(tempDirectories, except: null);
+                DeleteTemporaryDirectories(tempDirectories);
                 return ModelRecoveryResult.NoChange;
             }
 
@@ -245,22 +243,8 @@ namespace VoiceLite.Services
                     Directory.Delete(liveDirectory, recursive: true);
 
                 Directory.Move(backupDirectory, liveDirectory);
-                DeleteTemporaryDirectories(tempDirectories, except: null);
+                DeleteTemporaryDirectories(tempDirectories);
                 return ModelRecoveryResult.RestoredBackup;
-            }
-
-            var completeTempDirectory = tempDirectories.FirstOrDefault(
-                directory => HasRequiredModelFiles(manifest, directory));
-            if (completeTempDirectory != null)
-            {
-                if (Directory.Exists(liveDirectory))
-                    Directory.Delete(liveDirectory, recursive: true);
-
-                Directory.Move(completeTempDirectory, liveDirectory);
-                if (Directory.Exists(backupDirectory))
-                    TryDeleteDirectory(backupDirectory, "Invalid model backup cleanup");
-                DeleteTemporaryDirectories(tempDirectories, completeTempDirectory);
-                return ModelRecoveryResult.PromotedTemporaryDirectory;
             }
 
             // Nothing here can become a working model. Remove only installer-owned
@@ -269,7 +253,7 @@ namespace VoiceLite.Services
             // until the replacement has moved into place.
             if (Directory.Exists(backupDirectory))
                 TryDeleteDirectory(backupDirectory, "Invalid model backup cleanup");
-            DeleteTemporaryDirectories(tempDirectories, except: null);
+            DeleteTemporaryDirectories(tempDirectories);
             return ModelRecoveryResult.NoWorkingModelFound;
         }
 
@@ -518,6 +502,19 @@ namespace VoiceLite.Services
                 reader.WriteEntryToFile(
                     destinationPath,
                     new ExtractionOptions { Overwrite = true });
+
+                // On the disk before the folder is renamed into place, or a power cut right
+                // after "installed" leaves files of the right length without their contents.
+                try
+                {
+                    using var written = new FileStream(destinationPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+                    written.Flush(flushToDisk: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // An antivirus looking at the new file must not cost the whole download.
+                    ErrorLogger.LogWarning($"Could not flush {entryName} to disk: {ex.Message}");
+                }
             }
         }
 
@@ -582,18 +579,10 @@ namespace VoiceLite.Services
         private static string GetBackupDirectory(ModelManifest manifest) =>
             manifest.ModelDirectory + ".backup";
 
-        private static void DeleteTemporaryDirectories(
-            IEnumerable<string> directories,
-            string? except)
+        private static void DeleteTemporaryDirectories(IEnumerable<string> directories)
         {
             foreach (var directory in directories)
             {
-                if (except != null &&
-                    directory.Equals(except, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 if (Directory.Exists(directory))
                     TryDeleteDirectory(directory, "Stale model extraction cleanup");
             }

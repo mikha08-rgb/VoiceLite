@@ -14,7 +14,7 @@
 ## Licensing & payments
 
 4. **Has the webhook-drop bug (HEALTH.md #2) actually lost customers?** `fix-stripe-webhooks.ts` exists to back-fill missing licenses — how often have you had to run it? That tells us the real severity.
-   **A (2026-07-18, partial):** the DB shows no damage in the recent window — a Stripe MCP + read-only prod DB cross-check found every recent charge has a matching license, webhook events processed within seconds, no stranded events. Sole anomaly: one customer double-purchased on 2026-05-19 (softtaildh@aol.com, two $20 charges 19 min apart, both licensed — Misha chose not to refund). Historical run-frequency of the reconciler remains unknown but is now moot.
+   **A (2026-07-18, partial):** the DB shows no damage in the recent window — a Stripe MCP + read-only prod DB cross-check found every recent charge has a matching license, webhook events processed within seconds, no stranded events. Sole anomaly: one customer double-purchased on 2026-05-19 (two $20 charges 19 min apart, both licensed — Misha chose not to refund). Historical run-frequency of the reconciler remains unknown but is now moot.
 
 5. **Is Upstash rate-limiting actually configured in production?** If not, `validate`/`retrieve`/`resend-email` have effectively no rate limit on Vercel. Need to confirm the env vars are set in the Vercel project.
 

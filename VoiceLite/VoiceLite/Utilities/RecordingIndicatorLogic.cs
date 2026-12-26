@@ -42,10 +42,11 @@ namespace VoiceLite.Utilities
             DictationEventKind.RecordingStopped => RecordingIndicatorState.Processing,
 
             // Informational: Busy = a start was refused while a transcription runs (keep showing
-            // it); AutoStopped always follows RecordingStopped (and RecordingFailed when the
-            // audio was lost), which already decided.
+            // it); AutoStopped and MicrophoneLost always follow RecordingStopped (and
+            // RecordingFailed when the audio was lost), which already decided.
             DictationEventKind.Busy => current,
             DictationEventKind.AutoStopped => current,
+            DictationEventKind.MicrophoneLost => current,
 
             _ => RecordingIndicatorState.Hidden,
         };

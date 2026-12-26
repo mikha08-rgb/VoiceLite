@@ -1,18 +1,19 @@
 import { Shell, SUPPORT_EMAIL } from '@/components/site';
 import { Demo } from '@/components/demo';
 import { BuyButton } from '@/components/buy-button';
+import { InstallHelpLink } from '@/components/install-help-link';
 import { CURRENT_VERSION } from '@/lib/version';
 
 // Every claim here was checked against the desktop app's code (2026-12). Check again before adding one.
 const DOWNLOAD = `/api/download?version=${CURRENT_VERSION}`;
 
-const QUESTIONS = [
+const QUESTIONS: { q: string; a: string; id?: string }[] = [
   { q: 'Does it need the internet?', a: 'Once, to download the speech model (about 490 MB) the first time you open it. After that you can dictate offline. It checks for updates when it starts and once a day after that, which you can turn off. Pro goes online once per PC to activate your license, and once more if you want translation (about 154 MB).' },
   { q: 'What do I get with Pro?', a: 'Two things: your own list of words and how you want them written, and Spanish, French or German speech turned into English text. Dictation itself is the same in both, with the same accuracy.' },
   { q: 'Do I need a powerful computer?', a: 'No. It runs on the processor, so you don\'t need a graphics card. You need 64-bit Windows 10 or 11, 8 GB of memory, and about 2 GB of free disk space to set it up.' },
   { q: 'Which languages does it work in?', a: 'It uses NVIDIA\'s Parakeet v3 speech model, which recognizes 25 European languages, including English, Spanish, French and German. You don\'t have to pick one. The app itself is in English.' },
-  { q: 'How long can I talk?', a: 'Up to five minutes at a time when you press to start and stop. If you hit the limit, it stops and types what you\'ve said so far. Dictations of a minute or two come out more accurate than very long ones.' },
-  { q: 'Why does Windows warn me when I install it?', a: 'The installer isn\'t signed with a paid certificate, so Windows may say it doesn\'t recognize it. Choose More info, then Run anyway. The source code is on GitHub if you\'d like to read it first.' },
+  { q: 'How long can I talk?', a: 'Up to five minutes at a time, whether you press to start and stop or hold the key. If you hit the limit, it stops and types what you\'ve said so far. Dictations of a minute or two come out more accurate than very long ones.' },
+  { id: 'install', q: 'Why does Windows warn me when I install it?', a: 'The installer isn\'t signed with a paid certificate, so Windows doesn\'t recognize it. If your browser holds the download, open its downloads list and choose Keep. If you see "Windows protected your PC", choose More info, then Run anyway. The source code is on GitHub if you\'d like to check it first.' },
   { q: 'Is there a Mac version?', a: 'Not yet. VoiceLite is for Windows.' },
   { q: 'Can I get a refund?', a: `Yes. Email ${SUPPORT_EMAIL} within 30 days of buying and you'll get your money back.` },
 ];
@@ -48,7 +49,9 @@ export default function HomePage() {
         <h1>The fastest way to type is to talk.</h1>
         <p className="sub">Press a key and talk. VoiceLite types what you said into whatever app you&apos;re in.</p>
         <a className="btn" href={DOWNLOAD}>Download for Windows</a>
-        <p className="fine"><span>Free to use.</span> <span>No account.</span> <span>Windows 10 and 11.</span></p>
+        <p className="fine phone">On your phone? Open voicelite.app on your Windows PC to install it.</p>
+        <p className="fine"><InstallHelpLink /></p>
+        <p className="fine"><span>Free to use.</span> <span>No account.</span> <span>Windows 10 and 11.</span> <span>82 MB, then a one-time</span> <span>490 MB download</span> when you first open it.</p>
         <Demo />
       </header>
 
@@ -106,7 +109,7 @@ export default function HomePage() {
               <li>Text shortcuts and history</li>
             </ul>
             <a className="btn line" href={DOWNLOAD}>Download for Windows</a>
-            <p className="fine">83 MB, then a 490 MB speech model.</p>
+            <p className="fine">82 MB, then a 490 MB speech model.</p>
           </div>
           <div className="plan">
             <h3>Pro</h3>
@@ -125,7 +128,7 @@ export default function HomePage() {
       <section className="center" id="faq">
         <h2>Questions</h2>
         <div className="faq">
-          {QUESTIONS.map(({ q, a }) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
+          {QUESTIONS.map(({ id, q, a }) => <details key={q} id={id}><summary>{q}</summary><p>{a}</p></details>)}
         </div>
       </section>
     </Shell>

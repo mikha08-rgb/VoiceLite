@@ -185,11 +185,11 @@ License texts are in the Software's installation directory (LICENSES\ folder).
 
 VoiceLite retains different types of data for varying periods:
 
-a) VOICE RECORDINGS: Deleted immediately after transcription (never stored beyond processing)
-b) TRANSCRIPTION HISTORY: Stored locally on your device only (up to 250 items; items older than 7 days are removed when VoiceLite starts, and you can delete them at any time)
+a) VOICE RECORDINGS: Deleted right after transcription. If the Software crashes or cannot delete one, it is removed later, while the Software is running, once it is more than 30 minutes old
+b) TRANSCRIPTION HISTORY: Stored locally on your device only (up to 250 items; items older than 7 days are removed when VoiceLite starts, and you can delete them at any time. A copy of a damaged settings file, which can include history, is kept for up to 30 days or until you clear your history with Ctrl+Shift+Delete)
 c) LICENSE DATA: Retained for 7 years after account closure (tax/legal compliance)
 d) ANALYTICS DATA: None collected by the desktop application
-e) ERROR LOGS: Stored locally indefinitely until you delete %LOCALAPPDATA%\VoiceLite\logs\
+e) LOGS (errors and basic activity, not what you said): Stored locally, older entries replaced as the log grows, or until you delete %LOCALAPPDATA%\VoiceLite\logs\
 
 You may request deletion of server-side data by contacting: basementhustlellc@gmail.com
 

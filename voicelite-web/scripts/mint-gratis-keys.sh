@@ -12,6 +12,14 @@ fi
 
 EMAIL="$1"
 DATE_TAG=$(date +%Y-%m-%d)
+# Part of the reference below: the server reuses the license of a repeated reference and
+# moves it to the new email, so two people on one day must not share references.
+EMAIL_TAG=$(printf '%s' "$EMAIL" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]' | sha256sum | cut -c1-12)
+
+if ! [[ "$EMAIL_TAG" =~ ^[0-9a-f]{12}$ ]]; then
+  echo "ERROR: could not hash the email (is sha256sum installed?)." >&2
+  exit 1
+fi
 
 if [ ! -f .env.local ]; then
   echo "ERROR: .env.local not found. Run 'npx vercel env pull .env.local' first." >&2
@@ -35,7 +43,7 @@ for i in 1 2 3 4; do
   RESPONSE=$(curl -s -X POST https://voicelite.app/api/admin/process-payment \
     -H "x-admin-token: $TOKEN" \
     -H "Content-Type: application/json" \
-    -d "{\"email\":\"$EMAIL\",\"paymentIntentId\":\"gratis_gphealth_team_${i}_${DATE_TAG}\",\"customerId\":\"manual_gratis_gphealth\"}")
+    -d "{\"email\":\"$EMAIL\",\"paymentIntentId\":\"gratis_gphealth_team_${i}_${DATE_TAG}_${EMAIL_TAG}\",\"customerId\":\"manual_gratis_gphealth\"}")
   echo "$RESPONSE"
   echo
 

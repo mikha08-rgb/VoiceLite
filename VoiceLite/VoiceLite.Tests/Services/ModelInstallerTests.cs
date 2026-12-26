@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -77,6 +78,86 @@ namespace VoiceLite.Tests.Services
                 .Should().Be("known-working-model");
             Directory.Exists(backupDirectory).Should().BeFalse();
             Directory.Exists(tempDirectory).Should().BeFalse();
+        }
+
+        [Fact]
+        public void RecoverInterruptedInstall_LeftoverTempFolder_IsNeverMadeTheLiveModel()
+        {
+            // Killed while unpacking a first install: every file is there, the last one is cut short.
+            var manifest = CreateManifest();
+            var tempDirectory = manifest.ModelDirectory + ".tmp-interrupted";
+            WriteRequiredModel(tempDirectory, "half of a mod");
+
+            var result = ModelInstaller.RecoverInterruptedInstall(manifest);
+
+            result.Should().Be(ModelRecoveryResult.NoWorkingModelFound);
+            Directory.Exists(manifest.ModelDirectory).Should().BeFalse("the download must be offered again");
+            Directory.Exists(tempDirectory).Should().BeFalse();
+        }
+
+        [Theory]
+        [InlineData(ModelResolverService.ParakeetModelId)]
+        [InlineData(TranslationModelResolverService.ModelId)]
+        public void CutShortEncoder_CountsAsNotInstalled_ForBothModels(string modelId)
+        {
+            bool parakeet = modelId == ModelResolverService.ParakeetModelId;
+            var live = Path.Combine(tempRoot, "models",
+                parakeet ? ModelResolverService.ParakeetDirName : TranslationModelResolverService.ModelFolderName);
+            var manifest = DownloadEndpoints.GetManifestForFileName(modelId, live);
+            bool ResolverFindsIt() => parakeet
+                ? new ModelResolverService(tempRoot, null, tempRoot).GetAvailableModelPaths().Any()
+                : new TranslationModelResolverService(tempRoot, tempRoot).IsModelInstalled();
+
+            var model = OnnxBytes(graphLength: 5_000);
+            Directory.CreateDirectory(live);
+            foreach (var file in manifest.RequiredFiles)
+                File.WriteAllBytes(Path.Combine(live, file), file.EndsWith(".onnx") ? model : new byte[] { 65 });
+            ModelInstaller.HasRequiredModelFiles(manifest).Should().BeTrue();
+            ResolverFindsIt().Should().BeTrue();
+
+            File.WriteAllBytes(Path.Combine(live, "encoder.int8.onnx"), model[..3_000]);
+            ModelInstaller.HasRequiredModelFiles(manifest).Should().BeFalse("Settings must offer the download");
+            ResolverFindsIt().Should().BeFalse("the startup download must open again");
+            ModelInstaller.RecoverInterruptedInstall(manifest).Should().Be(ModelRecoveryResult.NoWorkingModelFound);
+        }
+
+        [Fact]
+        public void ModelFileCheck_RejectsEveryCutInsideTheNetwork_AndOnlyWhatIsCertain()
+        {
+            var path = Path.Combine(tempRoot, "encoder.int8.onnx");
+            var model = OnnxBytes(graphLength: 300);
+            int networkEnd = model.Length - 4; // the last 4 bytes are the opset field
+            for (int length = 1; length <= model.Length; length++)
+            {
+                File.WriteAllBytes(path, model[..length]);
+                if (length < networkEnd && length is not (2 or 17 or 24)) // cuts between two fields
+                    ModelFileCheck.IsCutShort(path).Should().BeTrue($"{length} of {model.Length} bytes");
+            }
+            ModelFileCheck.IsUsable(path).Should().BeTrue("the whole file is fine");
+
+            File.WriteAllBytes(path, new byte[model.Length]);
+            ModelFileCheck.IsUsable(path).Should().BeFalse("all zeros");
+            File.WriteAllText(path, "some other format");
+            ModelFileCheck.IsUsable(path).Should().BeTrue("unfamiliar is not proof");
+
+            File.WriteAllBytes(path, model[..100]);
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+                ModelFileCheck.IsCutShort(path).Should().BeFalse("a locked file is not proof");
+        }
+
+        // The same leading fields as the real files: format version, producer name and version,
+        // then the network, then the opset.
+        private static byte[] OnnxBytes(int graphLength)
+        {
+            using var stream = new MemoryStream();
+            stream.Write(new byte[] { 0x08, 0x08, 0x12, 0x0D });
+            stream.Write(System.Text.Encoding.ASCII.GetBytes("onnx.quantize"));
+            stream.Write(new byte[] { 0x1A, 0x05 });
+            stream.Write(System.Text.Encoding.ASCII.GetBytes("0.1.0"));
+            stream.Write(new byte[] { 0x3A, (byte)(graphLength & 0x7F | 0x80), (byte)(graphLength >> 7) });
+            stream.Write(new byte[graphLength]);
+            stream.Write(new byte[] { 0x42, 0x02, 0x10, 0x11 });
+            return stream.ToArray();
         }
 
         [Fact]

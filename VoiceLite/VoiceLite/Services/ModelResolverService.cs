@@ -74,16 +74,11 @@ namespace VoiceLite.Services
         // Length > 0 matters: a truncated/interrupted install can leave 0-byte files
         // that pass a bare File.Exists check, wedging the recognizer on every launch
         // with no recovery path (the first-launch download gate never re-opens).
+        // Files cut short by a killed install count as missing for the same reason.
         private static bool HasRequiredFiles(string dir) =>
-            IsNonEmptyFile(Path.Combine(dir, "encoder.int8.onnx"))
-            && IsNonEmptyFile(Path.Combine(dir, "decoder.int8.onnx"))
-            && IsNonEmptyFile(Path.Combine(dir, "joiner.int8.onnx"))
-            && IsNonEmptyFile(Path.Combine(dir, "tokens.txt"));
-
-        private static bool IsNonEmptyFile(string path)
-        {
-            var info = new FileInfo(path);
-            return info.Exists && info.Length > 0;
-        }
+            ModelFileCheck.IsUsable(Path.Combine(dir, "encoder.int8.onnx"))
+            && ModelFileCheck.IsUsable(Path.Combine(dir, "decoder.int8.onnx"))
+            && ModelFileCheck.IsUsable(Path.Combine(dir, "joiner.int8.onnx"))
+            && ModelFileCheck.IsUsable(Path.Combine(dir, "tokens.txt"));
     }
 }

@@ -18,7 +18,7 @@ namespace VoiceLite.Services
 
     public class AudioRecorder : IDisposable, IDictationRecorder
     {
-        private WaveInEvent? waveIn;
+        private IWaveIn? waveIn;
         private WaveFileWriter? waveFile;
         private MemoryStream? audioMemoryStream; // Memory stream for buffering audio
         private readonly string tempDirectory;
@@ -54,7 +54,32 @@ namespace VoiceLite.Services
         private const int NAUDIO_BUFFER_FLUSH_DELAY_MS = 10; // Minimal delay for NAudio buffer flush
         private const int STOP_COMPLETION_DELAY_MS = 10; // Brief pause to let stop complete
 
+        // Test seams: tests must not open a real microphone.
+        internal Func<List<AudioDevice>> ListDevices { get; set; } = GetAvailableMicrophones;
+        internal Func<int, IWaveIn> CreateWaveIn { get; set; } = deviceNumber => new WaveInEvent
+        {
+            WaveFormat = new WaveFormat(16000, 16, 1),
+            BufferMilliseconds = 30,   // Optimized for low latency
+            NumberOfBuffers = 3,       // Balance between latency and stability
+            DeviceNumber = deviceNumber
+        };
+
+        private volatile bool deviceStopped;
+
         public bool IsRecording => isRecording;
+
+        /// <summary>
+        /// True when the microphone stopped by itself during the current recording (unplugged, driver
+        /// reset). The audio captured until then is kept: StopRecording() saves it as usual.
+        /// </summary>
+        public bool DeviceStopped => isRecording && deviceStopped;
+
+        /// <summary>
+        /// The microphone stopped by itself. Raised outside lockObject, possibly on the capture thread
+        /// and possibly late: check <see cref="DeviceStopped"/> before acting on it.
+        /// </summary>
+        public event EventHandler? DeviceLost;
+
         public event EventHandler<string>? AudioFileReady;
         public event EventHandler<byte[]>? AudioDataReady; // New event for memory buffer mode
         public event EventHandler<Exception>? RecordingError; // Required by IAudioRecorder
@@ -62,10 +87,14 @@ namespace VoiceLite.Services
         // thread AFTER lockObject is released; handlers must return immediately.
         public event EventHandler<float>? LevelAvailable;
 
-        public AudioRecorder()
+        // Use Windows temp folder instead of Program Files (fixes permissions issue)
+        public AudioRecorder() : this(Path.Combine(Path.GetTempPath(), "VoiceLite", "audio"))
         {
-            // Use Windows temp folder instead of Program Files (fixes permissions issue)
-            tempDirectory = Path.Combine(Path.GetTempPath(), "VoiceLite", "audio");
+        }
+
+        internal AudioRecorder(string tempDirectory)
+        {
+            this.tempDirectory = tempDirectory;
             if (!Directory.Exists(tempDirectory))
             {
                 Directory.CreateDirectory(tempDirectory);
@@ -337,15 +366,14 @@ namespace VoiceLite.Services
             {
                 if (isRecording) return;
 
-                // Check if any microphone is available
-                if (!HasAnyMicrophone())
+                // Resolve the device by NAME on every session - the app can run for days and
+                // the WaveIn device list gets renumbered underneath it.
+                var devices = ListDevices();
+                if (devices.Count == 0)
                 {
                     throw new InvalidOperationException("No microphone detected. Please connect a microphone and try again.");
                 }
 
-                // Resolve the device by NAME on every session - the app can run for days and
-                // the WaveIn device list gets renumbered underneath it.
-                var devices = GetAvailableMicrophones();
                 int deviceToUse = ResolveDeviceIndex(devices, selectedDeviceIndex, selectedDeviceName);
                 string deviceName = devices.FirstOrDefault(d => d.Index == deviceToUse)?.Name ?? "unknown";
                 if (!string.IsNullOrEmpty(selectedDeviceName) && deviceName != selectedDeviceName)
@@ -374,13 +402,8 @@ namespace VoiceLite.Services
                     // Release-visible log for troubleshooting recording issues
                     ErrorLogger.LogWarning($"StartRecording: session #{sessionId}, device={deviceToUse} ({deviceName})");
 
-                    waveIn = new WaveInEvent
-                    {
-                        WaveFormat = new WaveFormat(16000, 16, 1),
-                        BufferMilliseconds = 30,   // Optimized for low latency
-                        NumberOfBuffers = 3,       // Balance between latency and stability
-                        DeviceNumber = deviceToUse >= 0 ? deviceToUse : 0
-                    };
+                    deviceStopped = false;
+                    waveIn = CreateWaveIn(deviceToUse >= 0 ? deviceToUse : 0);
 
                     // Attach event handlers to the FRESH device
                     waveIn.DataAvailable += OnDataAvailable;
@@ -440,7 +463,7 @@ namespace VoiceLite.Services
                 }
 
                 // Validate sender is current waveIn instance (prevents stale callbacks)
-                if (sender is WaveInEvent senderWaveIn && senderWaveIn != waveIn)
+                if (sender is IWaveIn senderWaveIn && senderWaveIn != waveIn)
                 {
                     // Ignore callbacks from disposed instances
                     return;
@@ -515,17 +538,27 @@ namespace VoiceLite.Services
 
         private void OnRecordingStopped(object? sender, StoppedEventArgs e)
         {
-            // NOTE: This event may not fire if we disposed the device immediately in StopRecording()
-            // This is intentional - we want immediate cleanup, not event-based cleanup
-            ErrorLogger.LogMessage($"OnRecordingStopped: Event fired at {DateTime.Now:HH:mm:ss.fff} - cleanup already handled in StopRecording()");
-
+            // A normal stop is finished inside StopRecording(), which detaches this handler. The event
+            // arrives here when the device died, or late from a session that is already over.
+            bool lost = false;
             try
             {
-                // Cleanup is already handled in StopRecording() for immediate effect
-                // This event handler is just for logging/debugging purposes now
                 lock (lockObject)
                 {
                     ErrorLogger.LogMessage($"OnRecordingStopped: Current state - isRecording={isRecording}, waveIn={(waveIn == null ? "null" : "exists")}, waveFile={(waveFile == null ? "null" : "exists")}");
+
+                    if (!ReferenceEquals(sender, waveIn))
+                        return; // an older session's device: must not touch the recording running now
+
+                    if (isRecording)
+                    {
+                        // The device died mid-recording. Leave the writer and the buffer alone:
+                        // StopRecording() is the one place that finalizes the WAV and saves it.
+                        ErrorLogger.LogWarning($"OnRecordingStopped: microphone '{ActiveDeviceName}' stopped during the recording - keeping what was captured ({e.Exception?.Message ?? "no error given"})");
+                        deviceStopped = true;
+                        lost = true;
+                        return; // DeviceLost is raised in the finally block, after the lock is released
+                    }
 
                     // Defensive cleanup in case StopRecording() didn't handle everything
                     if (waveFile != null)
@@ -553,6 +586,16 @@ namespace VoiceLite.Services
             {
                 ErrorLogger.LogError("OnRecordingStopped", ex);
             }
+            finally
+            {
+                if (lost) RaiseDeviceLost();
+            }
+        }
+
+        private void RaiseDeviceLost()
+        {
+            try { DeviceLost?.Invoke(this, EventArgs.Empty); }
+            catch (Exception ex) { ErrorLogger.LogError("DeviceLost handler threw", ex); }
         }
 
 

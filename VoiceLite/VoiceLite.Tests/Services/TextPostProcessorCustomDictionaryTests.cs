@@ -84,6 +84,29 @@ namespace VoiceLite.Tests.Services
         }
 
         [Fact]
+        public void Process_PhraseWithAnd_IsReplacedInALongSentence()
+        {
+            // An inserted comma ("terms, and conditions") used to stop the phrase from matching.
+            var dict = Dict(("terms and conditions", "T&C"));
+            var result = TextPostProcessor.Process(
+                "Please read the terms and conditions before you sign.", customDictionary: dict);
+            result.Should().Be("Please read the T&C before you sign.");
+        }
+
+        [Fact]
+        public void PhraseWithAnd_StillMatchesATextShortcut()
+        {
+            // Text Shortcuts run on the finished text, so nothing may be put inside the phrase.
+            var settings = new Settings();
+            settings.CustomShortcuts.Clear();
+            settings.CustomShortcuts.Add(new CustomShortcut { Trigger = "terms and conditions", Replacement = "T&C", IsEnabled = true });
+
+            var text = TextPostProcessor.Process("Please read the terms and conditions before you sign.");
+
+            new CustomShortcutService(settings).ProcessShortcuts(text).Should().Be("Please read the T&C before you sign.");
+        }
+
+        [Fact]
         public void Process_CustomDictionaryAppliesAfterDevTerm()
         {
             // Dev-term maps "github" → "GitHub"; user override should win on top of that.
