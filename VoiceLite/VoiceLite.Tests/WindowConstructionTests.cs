@@ -484,11 +484,11 @@ namespace VoiceLite.Tests
         [Fact]
         public void ModelDownloadControl_RecoveredInstall_LoadedHandlerReportsCompletion() => RunOnSta(() =>
         {
-            // Process died between the swap renames: a complete extraction is waiting next to
-            // the (missing) live directory. The constructor promotes it and the Loaded handler
+            // Process died between the swap renames: the previous model is waiting next to the
+            // (missing) live directory. The constructor puts it back and the Loaded handler
             // tells the host, which is how first-launch continues without a second download.
             using var dirs = new IsolatedModelDirs();
-            dirs.FakeInstall(ModelResolverService.ParakeetModelId, dirs.Parakeet + ".tmp-0123456789abcdef");
+            dirs.FakeInstall(ModelResolverService.ParakeetModelId, dirs.Parakeet + ".backup");
             var control = dirs.NewControl();
             control.Initialize(null, null);
             var completed = 0;
@@ -498,6 +498,23 @@ namespace VoiceLite.Tests
 
             Assert.Equal(1, completed);
             Assert.True(control.IsModelInstalled);
+        });
+
+        [Fact]
+        public void ModelDownloadControl_LeftoverUnpackFolder_IsNotReportedAsInstalled() => RunOnSta(() =>
+        {
+            // Nobody knows whether that unpacking had finished, so the download is offered again.
+            using var dirs = new IsolatedModelDirs();
+            dirs.FakeInstall(ModelResolverService.ParakeetModelId, dirs.Parakeet + ".tmp-0123456789abcdef");
+            var control = dirs.NewControl();
+            control.Initialize(null, null);
+            var completed = 0;
+            control.InstallCompleted += (_, _) => completed++;
+
+            ShowOffScreenThenClose(HostLikeTheApp(control, "host", 720, 480));
+
+            Assert.Equal(0, completed);
+            Assert.False(control.IsModelInstalled);
         });
 
         /// <summary>The two code-built hosts (App.ShowFirstLaunchModelDownload, SettingsWindow install button).</summary>
