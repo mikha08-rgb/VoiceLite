@@ -23,6 +23,7 @@ namespace VoiceLite.Tests.Services
             public bool IsRecording { get; private set; }
             public string? ActiveDeviceName { get; set; } = "Fake Mic";
             public double LastPeakPercent { get; set; } = 50;
+            public bool HeardSpeech { get; set; } = true;
             public bool FailToStart { get; set; }
             public bool EmitAudioOnStop { get; set; } = true;
             public Exception? ErrorOnStop { get; set; }
@@ -88,7 +89,12 @@ namespace VoiceLite.Tests.Services
             public long BeginDictationSession() => Interlocked.Increment(ref counter);
             public void ExpireDictationSessions() => Interlocked.Increment(ref counter);
             public bool IsDictationSessionCurrent(long sessionId) => Interlocked.Read(ref counter) == sessionId;
-            public Task<string> TranscribeAsync(string audioFilePath) => Transcribe(audioFilePath);
+            public bool? ToldHeardSpeech;
+            public Task<string> TranscribeAsync(string audioFilePath, bool heardSpeech)
+            {
+                ToldHeardSpeech = heardSpeech;
+                return Transcribe(audioFilePath);
+            }
         }
 
         private readonly FakeRecorder recorder = new();
@@ -273,6 +279,21 @@ namespace VoiceLite.Tests.Services
             ev.MicName.Should().Be("Fake Mic");
             ev.MicSilent.Should().BeTrue();
             Kinds.Should().NotContain(DictationEventKind.TranscriptionCompleted);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task Transcriber_IsToldWhetherAnyoneSpoke(bool heardSpeech)
+        {
+            recorder.HeardSpeech = heardSpeech;
+            var c = Create();
+
+            c.HotkeyPressed();
+            c.HotkeyReleased();
+            await WaitForKind(DictationEventKind.TranscriptionCompleted);
+
+            transcriber.ToldHeardSpeech.Should().Be(heardSpeech);
         }
 
         [Fact]

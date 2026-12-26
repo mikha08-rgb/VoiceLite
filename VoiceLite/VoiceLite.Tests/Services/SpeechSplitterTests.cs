@@ -156,6 +156,28 @@ namespace VoiceLite.Tests.Services
         }
 
         [Fact]
+        public void Dictation_LoudNoiseWithNobodySpeaking_IsNotTriedAgain()
+        {
+            var audio = Hiss(12, 0.002f);
+            Tone(3, 0.05f).CopyTo(audio, 4 * Rate); // a door or a passing car: loud, but no voice
+            int calls = 0;
+
+            var text = SpeechSplitter.DecodeInPieces(
+                audio, _ => ++calls == 1 ? "" : "Thank you.", CancellationToken.None,
+                forTranslation: false, heardSpeech: false);
+
+            text.Should().BeEmpty("words nobody said must not be typed");
+            calls.Should().Be(1);
+        }
+
+        [Fact]
+        public void Dictation_WordsHeardAtOnce_AreKeptEvenWhenTheDetectorHeardNobody()
+        {
+            SpeechSplitter.DecodeInPieces(Tone(12), _ => "Hello.", CancellationToken.None,
+                forTranslation: false, heardSpeech: false).Should().Be("Hello.");
+        }
+
+        [Fact]
         public void Dictation_KeepsWordsThePersonRepeated()
         {
             const string said = "test test test test test test test test test test";
