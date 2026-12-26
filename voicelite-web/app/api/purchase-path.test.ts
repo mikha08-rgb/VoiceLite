@@ -5,6 +5,7 @@ import Stripe from 'stripe';
 import { prisma } from '@/lib/prisma';
 import { POST as webhook } from './webhook/route';
 import { GET as salesCheck } from './admin/sales-check/route';
+import { POST as processPayment } from './admin/process-payment/route';
 import { POST as getLicense } from './admin/get-license/route';
 
 // The real routes against one shared fake of Stripe, Resend and the database.
@@ -270,4 +271,30 @@ test('the check is off without its own token and does not accept the admin token
   assert.equal((await askCheck('wrong')).status, 401);
   delete process.env.SALES_CHECK_TOKEN;
   for (const token of [CHECK_TOKEN, ADMIN_TOKEN, '', 'undefined']) assert.equal((await askCheck(token)).status, 401);
+});
+
+test('process-payment does not bring back a refunded license', async () => {
+  await deliver(buy('gone'));
+  await deliver(refund('gone'));
+  const before = { ...licenses[0] };
+
+  const response = await admin(processPayment, { email: 'gone@example.com', paymentIntentId: 'pi_gone' });
+
+  assert.equal(response.status, 409);
+  assert.deepEqual(licenses[0], before);
+  assert.equal(mails.length, 1);
+});
+
+test('process-payment keeps the Stripe customer ID unless a new one is given', async () => {
+  await deliver(buy('moved'));
+  const key = licenses[0].licenseKey;
+  assert.equal((await admin(processPayment, { email: 'new@example.com', paymentIntentId: 'pi_moved' })).status, 200);
+  assert.deepEqual(
+    [licenses.length, licenses[0].licenseKey, licenses[0].email, licenses[0].stripeCustomerId],
+    [1, key, 'new@example.com', 'cus_moved']);
+
+  await admin(processPayment, { email: 'new@example.com', paymentIntentId: 'pi_moved', customerId: 'cus_other' });
+  assert.equal(licenses[0].stripeCustomerId, 'cus_other');
+  await admin(processPayment, { email: 'gift@example.com', paymentIntentId: 'gratis_1' });
+  assert.equal(licenses[1].stripeCustomerId, 'manual');
 });
