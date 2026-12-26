@@ -6,7 +6,7 @@ import { CURRENT_VERSION } from '@/lib/version';
 // Singleton Resend client - lazy initialized for serverless compatibility
 let resendClient: Resend | null = null;
 
-function getResendClient(): Resend {
+export function getResendClient(): Resend {
   // Return cached client if already initialized
   if (resendClient) {
     return resendClient;

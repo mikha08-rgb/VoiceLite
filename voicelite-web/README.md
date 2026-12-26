@@ -56,7 +56,36 @@ Go to your Vercel project settings and add:
    - `charge.refunded`: cancels the license after a full refund
 4. Copy the signing secret to `STRIPE_WEBHOOK_SECRET`
 
-### 4. Connect Custom Domain
+### 4. Turn On the Daily Sales Check (optional)
+
+Once a day GitHub asks the site whether a recent buyer has no license key, and emails you if so. It covers sales of the last 7 days that are more than an hour old. It is off until you do this:
+
+1. Make a new random token of at least 20 characters (letters and digits from a password generator are fine). Do not reuse `ADMIN_SECRET_TOKEN`.
+2. Vercel → project → Settings → Environment Variables: add it as `SALES_CHECK_TOKEN` for Production, then redeploy.
+3. GitHub → repository → Settings → Secrets and variables → Actions → New repository secret: the same name and value.
+4. GitHub → your picture → Settings → Notifications → System → Actions: turn on Email.
+5. GitHub → repository → Actions → Sales Check → Run workflow. It must turn green.
+6. If that run shows the warning "Bounced emails are not checked", `RESEND_API_KEY` may only send. Create a key with full access in Resend, put it in Vercel and redeploy.
+
+GitHub turns off scheduled workflows in a public repository after 60 days without activity. The Actions page then shows a button to turn it on again.
+
+#### When the sales check fails
+
+The workflow log is public, so it does not say which sale it is. To see that, run this in PowerShell with your token:
+
+```powershell
+curl.exe -s -H "x-admin-token: YOUR_SALES_CHECK_TOKEN" https://voicelite.app/api/admin/sales-check
+```
+
+Search for the `cs_...` ID in the Stripe dashboard to find the buyer. Then, by reason:
+
+- "paid, but no license exists": run `scripts/fix-stripe-webhooks.ts`. It only lists what it would do unless `DRY_RUN=false`.
+- "its email was never sent" or "did not arrive": fix the cause (Resend, or a mistyped address in the `License` table), then send the key again with `/api/admin/get-license` and `"sendEmail": true`.
+- No answer, or `"complete": false`: the site, Stripe, Resend or the database did not answer. The Vercel log says which.
+
+The alert repeats once a day until the key is out, and stops when the sale is 7 days old.
+
+### 5. Connect Custom Domain
 
 In Vercel Dashboard → Settings → Domains, add your domain.
 
