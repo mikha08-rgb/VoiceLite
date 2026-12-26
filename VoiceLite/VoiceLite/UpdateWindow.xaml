@@ -92,7 +92,7 @@
         <TextBlock x:Name="DetailText"
                    Margin="0,6,0,0"
                    FontSize="12"
-                   Foreground="#7A7A7A"
+                   Foreground="#6B6B6B"
                    TextWrapping="Wrap"/>
 
         <!-- Download / install progress -->
@@ -102,6 +102,7 @@
                        TextWrapping="Wrap"
                        Foreground="#4A4A4A"/>
             <ProgressBar x:Name="DownloadProgress"
+                         AutomationProperties.Name="Download progress"
                          Height="6"
                          Margin="0,6,0,0"
                          Minimum="0" Maximum="100"
